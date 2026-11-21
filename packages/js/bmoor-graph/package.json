@@ -17,7 +17,7 @@
   "bugs": {
     "url": "https://github.com/b-heilman/bmoor-united/issues"
   },
-  "homepage": "https://github.com/b-heilman/bmoor-united/blob/main/packages/bmoor-graph/README.md",
+  "homepage": "https://github.com/b-heilman/bmoor-united/blob/main/packages/js/bmoor-graph/README.md",
   "scripts": {
     "build": "mkdir -p dist/; cp -r src/ dist/src;  cp package.json dist/package.json",
     "lint": "eslint --fix ./src",
@@ -26,5 +26,9 @@
     "publish": "echo \"graph publishing...\""
   },
   "keywords": [],
-  "dependencies": {}
+  "dependencies": {
+    "@bmoor/compute": "^1.0.0",
+    "@bmoor/context": "^1.0.0",
+    "@bmoor/object": "^1.0.0"
+  }
 }

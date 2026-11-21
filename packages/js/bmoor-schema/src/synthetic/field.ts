@@ -4,20 +4,22 @@ import {Path, PathInterface} from '@bmoor/path';
 import type {
 	FieldInfo,
 	FieldInterface,
-	FieldJSON,
 	FieldPathLink,
 	FieldReference,
 	FieldType,
+} from '../field.interface.ts';
+import {SchemaInterface} from '../schema.interface.ts';
+import {
+	SyntheticFieldJSON,
+	SyntheticFieldSettings,
 } from './field.interface.ts';
-import type {ValidationJSON} from './validation.interface.ts';
 
-// eslint-disable-next-line  @typescript-eslint/no-explicit-any
-export class Field<T = any> implements FieldInterface {
-	source: FieldJSON;
+export class SyntheticField<T = unknown> implements FieldInterface {
+	source: SyntheticFieldSettings;
+	schema: SchemaInterface;
 	path: PathInterface<T>;
-	validation: ValidationJSON;
 
-	constructor(schema: FieldJSON) {
+	constructor(schema: SyntheticFieldSettings) {
 		this.path = new Path(schema.path);
 		this.source = schema;
 	}
@@ -27,19 +29,23 @@ export class Field<T = any> implements FieldInterface {
 	}
 
 	getType(): FieldType {
-		if ('alias' in this.source.info) {
-			return this.source.info.alias.getType();
-		} else {
-			return this.source.info.type;
-		}
+		return this.source.extends.getType();
 	}
 
 	getInfo(): FieldInfo {
-		return this.source.info;
+		return this.source.extends.getInfo();
 	}
 
 	getPath(): string {
 		return this.source.path;
+	}
+
+	setSchema(schema: SchemaInterface) {
+		this.schema = schema;
+	}
+
+	getSchema(): SchemaInterface {
+		return this.schema;
 	}
 
 	getPathChain(): FieldPathLink[] {
@@ -62,5 +68,16 @@ export class Field<T = any> implements FieldInterface {
 
 	write(root: DynamicObject<T>, v: T): void {
 		return this.path.write(root, v);
+	}
+
+	toJSON(): SyntheticFieldJSON {
+		return {
+			ref: this.getReference(),
+			path: this.getPath(),
+			source: {
+				schema: this.source.extends.getSchema().getReference(),
+				field: this.source.extends.getReference(),
+			},
+		};
 	}
 }

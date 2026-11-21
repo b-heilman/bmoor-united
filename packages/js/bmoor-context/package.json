@@ -2,7 +2,7 @@
   "name": "@bmoor/context",
   "version": "1.0.0",
   "type": "module",
-  "description": "Better ways to work with objects",
+  "description": "Execution context with security and error reporting",
   "main": "src/index.ts",
   "files": [
     "src/*[!.spec].js",
@@ -17,8 +17,10 @@
   "bugs": {
     "url": "https://github.com/b-heilman/bmoor-united/issues"
   },
-  "homepage": "https://github.com/b-heilman/bmoor-united/blob/main/packages/bmoor-context/README.md",
-  "dependencies": {},
+  "homepage": "https://github.com/b-heilman/bmoor-united/blob/main/packages/js/bmoor-context/README.md",
+  "dependencies": {
+    "@bmoor/error": "^1.0.0"
+  },
   "scripts": {
     "build": "mkdir -p dist/; cp -r src/ dist/src;  cp package.json dist/package.json",
     "lint": "eslint --fix ./src",

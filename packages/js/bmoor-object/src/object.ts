@@ -12,6 +12,20 @@ import {
 	SetterFn,
 } from './object.interface.ts';
 
+function isUnsafeKey(key: string): boolean {
+	return (
+		key === '__proto__' || key === 'constructor' || key === 'prototype'
+	);
+}
+
+// can we look up properties on this value with the `in` operator?
+function isTraversable(value: unknown): boolean {
+	return (
+		value !== null &&
+		(typeof value === 'object' || typeof value === 'function')
+	);
+}
+
 export function parsePath(path: IncomingPathType): ParsedPathType {
 	if (!path) {
 		return [];
@@ -45,13 +59,13 @@ export function parsePath(path: IncomingPathType): ParsedPathType {
 }
 
 /**
- * Sets a value to a namespace, returns the old value
+ * Sets a value to a namespace, creating any missing objects along the way
  *
  * @function set
- * @param {object} root The root of the namespace, bMoor.namespace.root if not defined
+ * @param {object} root The root of the namespace
  * @param {string|array} space The namespace
  * @param {*} value The value to set the namespace to
- * @return {*}
+ * @return {object} The object the value was assigned on, or null if the path is unsafe
  **/
 export function set<T>(
 	root: DynamicObject<T>,
@@ -61,16 +75,16 @@ export function set<T>(
 	const path = parsePath(space);
 	const val = path.pop();
 
+	if (isUnsafeKey(val)) {
+		return null;
+	}
+
 	let curSpace = root;
 
 	for (let i = 0, c = path.length; i < c; i++) {
 		const nextSpace = path[i];
 
-		if (
-			nextSpace === '__proto__' ||
-			nextSpace === 'constructor' ||
-			nextSpace === 'prototype'
-		) {
+		if (isUnsafeKey(nextSpace)) {
 			return null;
 		}
 
@@ -150,16 +164,12 @@ export function get<T>(root: DynamicObject<T>, path: IncomingPathType): T {
 	for (let i = 0, c = space.length - 1; i <= c; i++) {
 		nextSpace = space[i];
 
-		if (
-			nextSpace === '__proto__' ||
-			nextSpace === 'constructor' ||
-			nextSpace === 'prototype'
-		) {
+		if (isUnsafeKey(nextSpace)) {
 			i = c;
 			continue;
 		}
 
-		if (nextSpace in curSpace) {
+		if (isTraversable(curSpace) && nextSpace in curSpace) {
 			if (i === c) {
 				rtnValue = <T>curSpace[nextSpace];
 			} else {
@@ -232,25 +242,28 @@ export function del<T>(root: DynamicObject<T>, path: IncomingPathType): T {
 	const space = parsePath(path);
 
 	let curSpace = root;
-	let rtnValue = null;
-	let nextSpace = null;
 
-	for (let i = 0, c = space.length - 1; !rtnValue; i++) {
-		nextSpace = space[i];
+	for (let i = 0, c = space.length - 1; i <= c; i++) {
+		const nextSpace = space[i];
 
-		if (nextSpace in curSpace) {
-			if (i === c) {
-				rtnValue = <T>curSpace[nextSpace];
-				delete curSpace[nextSpace];
-			} else {
-				curSpace = <DynamicObject<T>>curSpace[nextSpace];
-			}
-		} else {
+		if (
+			isUnsafeKey(nextSpace) ||
+			!isTraversable(curSpace) ||
+			!(nextSpace in curSpace)
+		) {
 			return null;
+		} else if (i === c) {
+			const rtn = <T>curSpace[nextSpace];
+
+			delete curSpace[nextSpace];
+
+			return rtn;
+		} else {
+			curSpace = <DynamicObject<T>>curSpace[nextSpace];
 		}
 	}
 
-	return rtnValue;
+	return null;
 }
 
 /**
@@ -424,7 +437,7 @@ export function merge<T>(
 	for (let i = 0, c = args.length; i < c; i++) {
 		const from = args[i];
 
-		if (to === from) {
+		if (to === from || from === undefined || from === null) {
 			continue;
 		} else if (isArray(from)) {
 			throw create('unable to process arrays', {
@@ -439,9 +452,16 @@ export function merge<T>(
 		} else {
 			// both from and to are objects
 			for (const key in from) {
+				if (isUnsafeKey(key)) {
+					continue;
+				}
+
 				const val = <DynamicObject<T>>from[key];
 
-				if (isObject(val)) {
+				if (isArray(val)) {
+					// arrays are replaced, not merged
+					to[key] = <T>(<unknown>(<unknown[]>(<unknown>val)).slice(0));
+				} else if (isObject(val)) {
 					to[key] = merge(<DynamicObject<T>>to[key], val);
 				} else {
 					to[key] = val;
@@ -465,8 +485,9 @@ export function equals<T>(
 		return false;
 	}
 
+	// key order does not matter, only that both have the same keys
 	for (let i = 0, c = curKeys.length; i < c; i++) {
-		if (curKeys[i] !== compKeys[i]) {
+		if (!Object.prototype.hasOwnProperty.call(comp, curKeys[i])) {
 			return false;
 		}
 	}
@@ -476,11 +497,11 @@ export function equals<T>(
 			const key = curKeys[i];
 			const val = cur[key];
 			const other = comp[key];
-			if (val !== comp[key]) {
+			if (val !== other) {
 				if (
 					!(
-						typeof val === 'object' &&
-						typeof other === 'object' &&
+						isObject(val) &&
+						isObject(other) &&
 						equals<T>(
 							<Record<string, T>>val,
 							<Record<string, T>>other,

@@ -47,9 +47,8 @@ export class Config<I> {
 						});
 					}
 				} else if (original instanceof ConfigObject) {
-					if (val instanceof ConfigObject) {
-						this.settings[path] = val;
-					} else {
+					// the overriding ConfigObject replaces the original whole, nothing to do
+					if (!(val instanceof ConfigObject)) {
 						throw createError('no mixing', {
 							code: 'BM_CFG_MIX_2',
 						});

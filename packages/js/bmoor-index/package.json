@@ -17,7 +17,7 @@
   "bugs": {
     "url": "https://github.com/b-heilman/bmoor-united/issues"
   },
-  "homepage": "https://github.com/b-heilman/bmoor-united/blob/main/packages/bmoor-index/README.md",
+  "homepage": "https://github.com/b-heilman/bmoor-united/blob/main/packages/js/bmoor-index/README.md",
   "scripts": {
     "build": "mkdir -p dist/; cp -r src/ dist/src;  cp package.json dist/package.json",
     "lint": "eslint --fix ./src",

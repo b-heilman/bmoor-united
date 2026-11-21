@@ -7,3 +7,119 @@ I'm working on getting bmoor ported over to a typescript monorepo.  While I am d
 ```
 npm init -w ./packages/<new package name>
 ```
+
+## How the packages fit together
+
+The arrows point from a package to the packages it depends on. This map comes from the
+`@bmoor/*` imports in each package's `src/` (runtime code only, spec files left out).
+Some of these imports are not yet listed in the package's `package.json`; see
+[Undeclared dependencies](#undeclared-dependencies).
+
+```mermaid
+graph BT
+    subgraph foundation [Foundation: no internal deps]
+        error["@bmoor/error"]
+        compare["@bmoor/compare"]
+        compiler["@bmoor/compiler"]
+        index["@bmoor/index"]
+        timing["@bmoor/timing"]
+    end
+
+    object["@bmoor/object"] --> compare & error
+    context["@bmoor/context"] --> error
+    stats["@bmoor/stats"] --> error
+    streaming["@bmoor/streaming"] -.dev.-> timing
+
+    config["@bmoor/config"] --> error & object
+    string["@bmoor/string"] --> object
+    path["@bmoor/path"] --> compare & compiler & object
+    compute["@bmoor/compute"] --> context & index
+
+    logging["@bmoor/logging"] --> config & error
+    schema["@bmoor/schema"] --> compare & error & object & path & string
+    graph["@bmoor/graph"] --> compute & context & object
+
+    modeling["@bmoor/modeling"] --> compiler & context & object & path & schema
+    graphCompute["@bmoor/graph-compute"] --> compute & context & graph & index
+
+    modelingServices["@bmoor/modeling-services"] --> context & modeling & schema
+
+    nfl["skunk_works/nfl_analysis"] --> compute & context & graph & graphCompute
+```
+
+### Layered view
+
+Each layer depends only on the layers below it.
+
+```
+Layer 6   skunk_works/nfl_analysis (app)
+Layer 5   modeling-services
+Layer 4   modeling        graph-compute
+Layer 3   schema          graph          logging
+Layer 2   path            compute        config        string
+Layer 1   object          context        stats         streaming (timing in tests only)
+Layer 0   error   compare   compiler   index   timing
+```
+
+### The three families
+
+**Core utilities.** Everything else builds on these.
+
+```
+@bmoor/error         error types used across the repo
+@bmoor/compare       comparison functions
+@bmoor/object        object helpers                    ← compare, error
+@bmoor/string        formatting and case conversion    ← object
+@bmoor/config        configuration objects             ← error, object
+@bmoor/logging       logging                           ← config, error
+@bmoor/context       request/execution context         ← error
+@bmoor/timing        pause/timing helpers
+@bmoor/streaming     stream transforms (batch, parallel, stringify)
+@bmoor/stats         statistics (pearson correlation)  ← error
+```
+
+**Data modeling.** Describing, validating and serving data structures.
+
+```
+@bmoor/compiler              tokenizer + expression compiler
+└── @bmoor/path              path parsing and mapping                ← compare, compiler, object
+    └── @bmoor/schema        schemas, fields, validation, builders  ← compare, error, object, path, string
+        └── @bmoor/modeling  models built on schemas                ← compiler, context, object, path, schema
+            └── @bmoor/modeling-services                            ← context, modeling, schema
+```
+
+**Compute and graphs.** Calculating over series of data and graphs of entities.
+
+```
+@bmoor/index                 indexes of data
+└── @bmoor/compute           series/datum computation          ← context, index
+    └── @bmoor/graph         graphs of objects                 ← compute, context, object
+        └── @bmoor/graph-compute   intervals + graph execution ← compute, context, graph, index
+            └── skunk_works/nfl_analysis (app)                 ← compute, context, graph, graph-compute
+```
+
+### Outside the workspace
+
+| Location | What it is |
+| --- | --- |
+| `packages/python/modeling` | Python modeling pipeline (orchestrator, components, actors) on PyTorch. It does not depend on any JS package. |
+| `skunk_works/nfl_analysis` | Experimental app built on the compute/graph family. |
+| `skunk_works/nfl_crawler` | Experimental data crawler. It does not use any `@bmoor/*` package. |
+| `todo/bmoor-compute-football` | Parked package. It imports `@bmoor/compute` and a removed `@bmoor/interval` (now part of `@bmoor/graph-compute`). |
+
+### Undeclared dependencies
+
+These packages import other `@bmoor/*` packages in `src/` without listing them in
+`package.json`. They resolve today only because npm workspaces link every package.
+
+| Package | Imports not in `package.json` |
+| --- | --- |
+| `@bmoor/compute` | context, index |
+| `@bmoor/context` | error |
+| `@bmoor/graph` | compute, context, object |
+| `@bmoor/graph-compute` | compute, context, graph, index |
+| `@bmoor/modeling` | compiler, object, path, schema |
+| `@bmoor/modeling-services` | context, modeling, schema |
+| `@bmoor/path` | compare, object |
+| `@bmoor/schema` | compare, error, object, path, string |
+| `@bmoor/string` | object |

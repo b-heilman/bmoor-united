@@ -99,4 +99,21 @@ describe('@bmoor/error', function () {
 			expect(json).to.deep.include(info);
 		});
 	});
+	describe('ContextualError', function () {
+		it('should act like a real Error', function () {
+			const err = create('boom', {
+				code: 'FOO',
+			});
+
+			expect(err instanceof Error).to.equal(true);
+			expect(err.message).to.equal('boom');
+			expect(err.name).to.equal('ContextualError');
+			expect(typeof err.stack).to.equal('string');
+			expect(err.contexts).to.deep.equal([
+				{
+					code: 'FOO',
+				},
+			]);
+		});
+	});
 });

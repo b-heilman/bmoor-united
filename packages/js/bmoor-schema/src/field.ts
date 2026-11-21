@@ -9,13 +9,12 @@ import type {
 	FieldReference,
 	FieldType,
 } from './field.interface.ts';
-import type {ValidationJSON} from './validation.interface.ts';
+import {SchemaInterface} from './schema.interface.ts';
 
-// eslint-disable-next-line  @typescript-eslint/no-explicit-any
-export class Field<T = any> implements FieldInterface {
+export class Field<T = unknown> implements FieldInterface {
 	source: FieldJSON;
+	schema: SchemaInterface;
 	path: PathInterface<T>;
-	validation: ValidationJSON;
 
 	constructor(schema: FieldJSON) {
 		this.path = new Path(schema.path);
@@ -38,6 +37,14 @@ export class Field<T = any> implements FieldInterface {
 		return this.source.path;
 	}
 
+	setSchema(schema: SchemaInterface) {
+		this.schema = schema;
+	}
+
+	getSchema(): SchemaInterface {
+		return this.schema;
+	}
+
 	getPathChain(): FieldPathLink[] {
 		const chain = this.path.getChain();
 
@@ -58,5 +65,9 @@ export class Field<T = any> implements FieldInterface {
 
 	write(root: DynamicObject<T>, v: T): void {
 		return this.path.write(root, v);
+	}
+
+	toJSON(): FieldJSON {
+		return this.source;
 	}
 }

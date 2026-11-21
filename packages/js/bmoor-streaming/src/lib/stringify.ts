@@ -81,6 +81,9 @@ export async function stringify(
 			}
 
 			return stringify(res, write, onFlush);
+		} else if (typeof value.toJSON === 'function') {
+			// respect custom serialization, ex: Date
+			return stringify(value.toJSON(), write, onFlush);
 		} else if (Array.isArray(value)) {
 			write('[');
 			await value.reduce(async (prom: Promise<void>, v, i) => {
@@ -103,7 +106,7 @@ export async function stringify(
 						write(',');
 					}
 
-					write(`"${key}":`);
+					write(`${JSON.stringify(key)}:`);
 					return stringify(value[key], write, onFlush);
 				},
 				null,

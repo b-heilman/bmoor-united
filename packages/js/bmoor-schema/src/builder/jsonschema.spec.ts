@@ -1,16 +1,16 @@
 import {expect} from 'chai';
 
+import {Dictionary} from '../dictionary.ts';
 import {Schema} from '../schema.ts';
+import type {TypingAlias} from '../typing.interface.ts';
 import {types} from '../typing.ts';
 import {generateJsonSchema} from './jsonschema.ts';
-import { Environment } from '../environment.ts';
-import type { TypingAlias } from '../typing.interface.ts';
 
 describe('@bmoor/schema :: BuilderJSONSchema', function () {
-	let env: Environment<TypingAlias>;
-	
+	let env: Dictionary<TypingAlias>;
+
 	beforeEach(function () {
-		env = new Environment<TypingAlias>(types);
+		env = new Dictionary<TypingAlias>(types);
 	});
 
 	it('should properly generate a json schema', function () {

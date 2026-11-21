@@ -1,16 +1,16 @@
 import {expect} from 'chai';
 
-import {Environment} from './environment.ts';
+import {Dictionary} from './dictionary.ts';
 import {FieldNeed} from './field.interface.ts';
 import {Schema} from './schema.ts';
 import type {TypingAlias} from './typing.interface.ts';
 import {types} from './typing.ts';
 
 describe('@bmoor/schema :: Knowledge', function () {
-	let knowledge: Environment<TypingAlias>;
+	let knowledge: Dictionary<TypingAlias>;
 
 	beforeEach(function () {
-		knowledge = new Environment<TypingAlias>(types);
+		knowledge = new Dictionary<TypingAlias>(types);
 
 		knowledge.addSchema(
 			new Schema({
@@ -121,5 +121,63 @@ describe('@bmoor/schema :: Knowledge', function () {
 		const ref2 = knowledge.getSchema('s-2').getReference();
 
 		expect(ref2).to.deep.equal('s-2');
+	});
+	describe('::getRelationship', function () {
+		it('should resolve schemas and fields', function () {
+			const res = knowledge.getRelationship('s-3', 'parent');
+
+			expect(res.type).to.equal('toOne');
+			expect(res.mount).to.equal(null);
+			expect(res.other).to.equal(knowledge.getSchema('s-2'));
+			expect(res.fields).to.deep.equal([
+				knowledge.getSchema('s-3').getField('otherId'),
+			]);
+			expect(res.otherFields).to.deep.equal([
+				knowledge.getSchema('s-2').getField('hello'),
+			]);
+		});
+
+		it('should return null for unknown relationships', function () {
+			expect(knowledge.getRelationship('s-3', 'nope')).to.equal(null);
+			expect(knowledge.getRelationship('nope', 'parent')).to.equal(null);
+		});
+
+		it('should fail when the other schema is missing', function () {
+			knowledge.addSchema(
+				new Schema({
+					reference: 's-4',
+					info: {
+						id: {
+							type: 'string',
+						},
+					},
+					structure: [
+						{
+							path: 'id',
+							ref: 'id',
+						},
+					],
+					relationships: [
+						{
+							reference: 'ghost',
+							type: 'toOne',
+							fields: ['id'],
+							other: 'missing',
+							otherFields: ['id'],
+						},
+					],
+				}),
+			);
+
+			let failed = false;
+			try {
+				knowledge.getRelationship('s-4', 'ghost');
+				// eslint-disable-next-line
+			} catch (ex) {
+				failed = true;
+			}
+
+			expect(failed).to.equal(true);
+		});
 	});
 });

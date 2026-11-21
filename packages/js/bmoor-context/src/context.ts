@@ -2,6 +2,7 @@ import {
 	ContextualError,
 	ErrorContext,
 	InvocationContext,
+	wrapError,
 } from '@bmoor/error';
 
 import type {
@@ -13,6 +14,7 @@ import type {
 
 export class Context implements ContextSecurityInterface {
 	error?: ContextualError;
+	errorIsStub = false;
 	settings: ContextSettings;
 
 	permissionDex: Map<string, boolean | string>;
@@ -27,7 +29,10 @@ export class Context implements ContextSecurityInterface {
 		if (!this.permissionDex) {
 			// lazy load this
 			this.permissionDex = new Map<string, boolean>(
-				this.settings.permissions.map((permission) => [permission, true]),
+				(this.settings.permissions || []).map((permission) => [
+					permission,
+					true,
+				]),
 			);
 		}
 		return this.permissionDex.has(permission);
@@ -60,7 +65,14 @@ export class Context implements ContextSecurityInterface {
 	}
 
 	getVariable(envVar: EnvVariable) {
-		return this.settings.variables?.[envVar] || null;
+		const variables = this.settings.variables;
+
+		// falsy values like 0 and false are still set
+		if (variables && envVar in variables) {
+			return variables[envVar];
+		} else {
+			return null;
+		}
 	}
 
 	log(...args) {
@@ -69,10 +81,23 @@ export class Context implements ContextSecurityInterface {
 		}
 	}
 
-	setError(error: Error, settings?: ErrorContext) {
+	setError(error: Error | ContextualError, settings?: ErrorContext) {
 		if (!this.error) {
-			this.error = new ContextualError(error);
+			this.error = wrapError(error);
+		} else if (this.errorIsStub) {
+			// context showed up before the real error did, so carry it over
+			const real = wrapError(error);
+
+			real.contexts = real.contexts.concat(this.error.contexts);
+
+			if (!real.invocation && this.error.invocation) {
+				real.setInvocation(this.error.invocation);
+			}
+
+			this.error = real;
 		}
+
+		this.errorIsStub = false;
 
 		if (settings) {
 			this.addErrorContext(settings);
@@ -84,6 +109,7 @@ export class Context implements ContextSecurityInterface {
 	setErrorInvocation(invocation: InvocationContext) {
 		if (!this.error) {
 			this.error = new ContextualError(new Error('invocated stub error'));
+			this.errorIsStub = true;
 		}
 
 		this.error.setInvocation(invocation);
@@ -94,6 +120,7 @@ export class Context implements ContextSecurityInterface {
 	addErrorContext(settings: ErrorContext) {
 		if (!this.error) {
 			this.error = new ContextualError(new Error('context stub error'));
+			this.errorIsStub = true;
 		}
 
 		this.error.addContext(settings);

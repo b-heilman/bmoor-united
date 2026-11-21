@@ -2,7 +2,7 @@
   "name": "@bmoor/streaming",
   "version": "1.0.0",
   "type": "module",
-  "description": "Better ways to work with objects",
+  "description": "Stream transforms: batch, parallel and stringify",
   "main": "src/index.ts",
   "files": [
     "src/*[!.spec].js",
@@ -17,7 +17,7 @@
   "bugs": {
     "url": "https://github.com/b-heilman/bmoor-united/issues"
   },
-  "homepage": "https://github.com/b-heilman/bmoor-united/blob/main/packages/bmoor-streaming/README.md",
+  "homepage": "https://github.com/b-heilman/bmoor-united/blob/main/packages/js/bmoor-streaming/README.md",
   "scripts": {
     "build": "mkdir -p dist/; cp -r src/ dist/src;  cp package.json dist/package.json",
     "lint": "eslint --fix ./src",

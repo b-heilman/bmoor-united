@@ -1,6 +1,6 @@
 import {DynamicObject} from '@bmoor/object';
 
-import {EnvironmentInterface} from './environment.interface.ts';
+import {DictionaryInterface} from './dictionary.interface.ts';
 import {FieldInterface, FieldNeed} from './field.interface.ts';
 import {SchemaInterface} from './schema.interface.ts';
 import type {
@@ -11,7 +11,7 @@ import type {
 import type {ValidatorInterface} from './validator.interface.ts';
 
 export class Validator implements ValidatorInterface {
-	env: EnvironmentInterface;
+	env: DictionaryInterface;
 	index: Record<ValidationReference, ValidationFn>;
 
 	constructor(
@@ -20,7 +20,7 @@ export class Validator implements ValidatorInterface {
 		this.index = validations;
 	}
 
-	setEnvironment(env: EnvironmentInterface) {
+	setDictionary(env: DictionaryInterface) {
 		this.env = env;
 	}
 
@@ -52,92 +52,92 @@ export class Validator implements ValidatorInterface {
 		const input = field.read(obj);
 		const type = types.getType(field.getType());
 
-		if (!type){
-
-		}
-
-		const toTest = type.info.validations;
-		const info = field.getInfo();
-		const c = toTest.length;
-
-		let rtn = null;
-		let testing;
-		if (info.isMany) {
-			if (!Array.isArray(input)) {
-				return 'expected array';
-			} else {
-				testing = input;
-			}
+		if (!type) {
+			return 'is an unknown type';
 		} else {
-			testing = [input];
-		}
+			const toTest = type.info.validations;
+			const info = field.getInfo();
+			const c = toTest.length;
 
-		for (let j = 0, co = testing.length; j < co && rtn === null; j++) {
-			const value = testing[j];
-			for (let i = 0; i < c && rtn === null; i++) {
-				const isEmpty = value === null || value === undefined;
-				if (isEmpty) {
+			let rtn = null;
+			let testing;
+			// a missing value is checked against need below, many or not
+			if (info.isMany && input !== null && input !== undefined) {
+				if (!Array.isArray(input)) {
+					return 'expected array';
+				} else {
+					testing = input;
+				}
+			} else {
+				testing = [input];
+			}
+
+			for (let j = 0, co = testing.length; j < co && rtn === null; j++) {
+				const value = testing[j];
+
+				// need is checked even when the type has no validations
+				if (value === null || value === undefined) {
 					if (info.need === FieldNeed.required) {
 						rtn = 'is required';
 					} else if (info.need === FieldNeed.optional && value === null) {
 						rtn = 'as optional field is null';
 					}
 				} else {
-					const validation = this.getValidation(toTest[i]);
+					for (let i = 0; i < c && rtn === null; i++) {
+						const validation = this.getValidation(toTest[i]);
 
-					if (validation) {
-						rtn = await validation(value, info);
+						if (validation) {
+							rtn = await validation(value, info);
+						}
 					}
 				}
 			}
-		}
 
-		return rtn;
+			return rtn;
+		}
 	}
 
 	async validateSchema(
 		schema: SchemaInterface,
 		obj: DynamicObject,
 	): Promise<ValidationError[]> {
-		return (
-			await Promise.all(
-				schema.getFields().map(async (field) => {
-					// const info = field.getInfo();
-					const rtn = this.validateField(obj, field);
+		const results = await Promise.all(
+			schema.getFields().map(async (field): Promise<ValidationError[]> => {
+				const error = await this.validateField(obj, field);
+				const relationship = schema.getMountRelationship(
+					field.getReference(),
+				);
+				const mounted = field.read(obj);
 
-					/*
-					if (!rtn && 'mount' in info) {
-						const mount = field.read(obj);
-						const relationship = schema.getRelationship(info.mount);
+				let rtn = [];
+				if (error) {
+					rtn = [error];
+				} else if (
+					// a mount with no data already got checked against need above
+					relationship &&
+					mounted !== null &&
+					mounted !== undefined
+				) {
+					const other = this.env.getSchema(relationship.other);
 
-						if (relationship.type === 'toOne') {
-							return this.validateSchema(relationship.other, mount);
-						} else if (!Array.isArray(mount)) {
-							return 'toMany implies array, but none received';
-						} else {
-							for (const item of mount) {
-								const res = await this.validateSchema(
-									relationship.other,
-									item,
-								);
-
-								if (res.length > 0) {
-									return res;
-								}
-							}
-
-							return null;
-						}
+					if (relationship.type === 'toOne') {
+						rtn = await this.validateSchema(other, mounted);
+					} else if (!Array.isArray(mounted)) {
+						rtn = ['toMany implies array, but none received'];
 					} else {
-						return rtn;
+						const nested = await Promise.all(
+							mounted.map((item) => this.validateSchema(other, item)),
+						);
+
+						rtn = nested.flat();
 					}
-					*/
-					return rtn;
-				}),
-			)
-		)
-			.flat()
-			.filter((error) => error);
+				}
+
+				return rtn;
+			}),
+		);
+
+		return results.flat().filter((error) => error);
 	}
 }
 

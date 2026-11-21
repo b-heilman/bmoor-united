@@ -20,7 +20,14 @@ export function prettyArray(
 	}
 
 	for (const [key, column] of Object.entries(settings.columns)) {
-		header.push(format(column.heading || key, column));
+		// headings are text, only borrow the column's layout
+		header.push(
+			format(column.heading || key, {
+				type: 'string',
+				length: column.length,
+				align: column.align,
+			}),
+		);
 	}
 
 	return (

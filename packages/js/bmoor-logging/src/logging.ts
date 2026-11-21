@@ -62,9 +62,11 @@ export class Logging {
 	}
 
 	async log(logInfo: LogInfo, onLevel: symbol = WARN) {
-		const level = levels[onLevel];
+		const level = levels[onLevel] || levels[WARN];
+		// an unset or unknown level falls back to the default of ERROR
+		const threshold = levels[this.config.get('level')] || levels[ERROR];
 
-		if (levels[this.config.get('level')].rank <= level.rank) {
+		if (threshold.rank <= level.rank) {
 			return this.config.get('write')(onLevel, logInfo);
 		}
 	}

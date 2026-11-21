@@ -20,5 +20,5 @@ export const types = oldTypes.extend<ModelingTypingAlias>({
 	},
 	object: {
 		graphql: null,
-	}
+	},
 });

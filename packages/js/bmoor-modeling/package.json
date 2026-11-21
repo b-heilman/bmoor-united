@@ -2,7 +2,7 @@
   "name": "@bmoor/modeling",
   "version": "1.0.0",
   "type": "module",
-  "description": "Better ways to work with objects",
+  "description": "Models built on schemas for reading and writing data",
   "main": "src/index.ts",
   "files": [
     "src/*[!.spec].js",
@@ -17,9 +17,13 @@
   "bugs": {
     "url": "https://github.com/b-heilman/bmoor-united/issues"
   },
-  "homepage": "https://github.com/b-heilman/bmoor-united/blob/main/packages/bmoor-modeling/README.md",
+  "homepage": "https://github.com/b-heilman/bmoor-united/blob/main/packages/js/bmoor-modeling/README.md",
   "dependencies": {
-    "@bmoor/context": "^1.0.0"
+    "@bmoor/compiler": "^1.0.0",
+    "@bmoor/context": "^1.0.0",
+    "@bmoor/object": "^1.0.0",
+    "@bmoor/path": "^1.0.0",
+    "@bmoor/schema": "^1.0.0"
   },
   "scripts": {
     "build": "mkdir -p dist/; cp -r src/ dist/src;  cp package.json dist/package.json",

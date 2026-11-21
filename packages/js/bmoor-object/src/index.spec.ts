@@ -3,6 +3,7 @@ import {expect} from 'chai';
 import {
 	DynamicObject,
 	del,
+	equals,
 	explode,
 	get,
 	implode,
@@ -354,6 +355,175 @@ describe('@bmoor/object', function () {
 					foo: 'bar',
 				},
 			});
+		});
+	});
+	describe('get - unsafe paths', function () {
+		it('should not throw on null or primitives in the path', function () {
+			expect(
+				get(
+					{
+						a: null,
+					},
+					'a.b',
+				),
+			).to.equal(null);
+
+			expect(
+				get(
+					{
+						a: 5,
+					},
+					'a.b',
+				),
+			).to.equal(null);
+		});
+	});
+
+	describe('del - values', function () {
+		it('should return falsy values it removes', function () {
+			const obj = {
+				a: {
+					b: 0,
+					c: null,
+				},
+			};
+
+			expect(del(obj, 'a.b')).to.equal(0);
+			expect(del(obj, 'a.c')).to.equal(null);
+			expect(obj).to.deep.equal({
+				a: {},
+			});
+		});
+
+		it('should not throw on primitives in the path', function () {
+			const res = del(
+				{
+					a: 5,
+				},
+				'a.b',
+			);
+
+			expect(res).to.equal(null);
+		});
+	});
+
+	describe('set - unsafe keys', function () {
+		it('should refuse an unsafe final key', function () {
+			const obj = {};
+
+			const res = set(obj, '__proto__', {
+				evil: true,
+			});
+
+			expect(res).to.equal(null);
+			expect(Object.getPrototypeOf(obj)).to.equal(Object.prototype);
+		});
+	});
+
+	describe('merge - safety', function () {
+		it('should not pollute the prototype', function () {
+			merge({}, JSON.parse('{"__proto__": {"polluted": true}}'));
+
+			// eslint-disable-next-line  @typescript-eslint/no-explicit-any
+			expect((<any>{}).polluted).to.equal(undefined);
+		});
+
+		it('should skip undefined sources', function () {
+			const res = merge(
+				{
+					a: 1,
+				},
+				undefined,
+			);
+
+			expect(res).to.deep.equal({
+				a: 1,
+			});
+		});
+
+		it('should replace arrays with a copy', function () {
+			const list = [1, 2];
+			const res = merge(
+				{
+					a: {
+						list: [9],
+					},
+				},
+				{
+					a: {
+						list,
+					},
+				},
+			);
+
+			expect(res).to.deep.equal({
+				a: {
+					list: [1, 2],
+				},
+			});
+			expect(res.a['list'] === list).to.equal(false);
+		});
+	});
+
+	describe('equals', function () {
+		it('should ignore key order', function () {
+			const res = equals(
+				{
+					a: 1,
+					b: 2,
+				},
+				{
+					b: 2,
+					a: 1,
+				},
+			);
+
+			expect(res).to.equal(true);
+		});
+
+		it('should fail on different keys', function () {
+			const res = equals(
+				{
+					a: 1,
+					b: 2,
+				},
+				{
+					a: 1,
+					c: 2,
+				},
+			);
+
+			expect(res).to.equal(false);
+		});
+
+		it('should handle null when deep', function () {
+			expect(
+				equals(
+					{
+						a: null,
+					},
+					{
+						a: {},
+					},
+					true,
+				),
+			).to.equal(false);
+
+			expect(
+				equals(
+					{
+						a: {
+							b: 1,
+						},
+					},
+					{
+						a: {
+							b: 1,
+						},
+					},
+					true,
+				),
+			).to.equal(true);
 		});
 	});
 });

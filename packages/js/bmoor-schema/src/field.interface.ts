@@ -5,6 +5,8 @@ import {
 	PathObject,
 } from '@bmoor/path/src/path.interface.ts';
 
+import {SchemaInterface} from './schema.interface.ts';
+
 export type FieldPath = string;
 export type FieldType = string;
 export type FieldReference = string;
@@ -54,8 +56,12 @@ export interface FieldInterface<T = any> {
 	getInfo(): FieldInfo;
 	getPath(): string;
 	getType(): string;
+	setSchema(schema: SchemaInterface);
+	getSchema(): SchemaInterface;
 	getPathChain(): FieldPathLink[];
 
 	read(root: DynamicObject<T>): T;
 	write(root: DynamicObject<T>, v: T);
+
+	toJSON(): object;
 }

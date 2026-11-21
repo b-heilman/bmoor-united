@@ -1,19 +1,19 @@
 import {expect} from 'chai';
 
-import {Environment} from '../environment.ts';
+import {Dictionary} from '../dictionary.ts';
 import {FieldNeed} from '../field.interface.ts';
 import {Schema} from '../schema.ts';
+import type {TypingAlias} from '../typing.interface.ts';
 import {types} from '../typing.ts';
 import {generateTypescript} from './typescript.ts';
-import type { TypingAlias } from '../typing.interface.ts';
 
 describe('@bmoor/schema :: BuilderTypescript', function () {
-	let env: Environment<TypingAlias>;
-		
+	let env: Dictionary<TypingAlias>;
+
 	beforeEach(function () {
-		env = new Environment<TypingAlias>(types);
+		env = new Dictionary<TypingAlias>(types);
 	});
-	
+
 	it('should properly generate a json schema', function () {
 		env.addSchema(
 			new Schema({
@@ -117,12 +117,10 @@ describe('@bmoor/schema :: BuilderTypescript', function () {
 						type: 'string',
 					},
 					mount: {
-						mount: 'children',
 						type: 'object',
 						isMany: true,
 					},
 					parent: {
-						mount: 'parent',
 						type: 'object',
 					},
 				},
@@ -148,6 +146,7 @@ describe('@bmoor/schema :: BuilderTypescript', function () {
 					{
 						reference: 'parent',
 						type: 'toOne',
+						mount: 'parent',
 						fields: ['otherId'],
 						other: 's-2',
 						otherFields: ['hello'],
@@ -155,6 +154,7 @@ describe('@bmoor/schema :: BuilderTypescript', function () {
 					{
 						reference: 'children',
 						type: 'toMany',
+						mount: 'mount',
 						fields: ['id'],
 						other: 's-1',
 						otherFields: ['foo'],

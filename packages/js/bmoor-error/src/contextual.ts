@@ -3,14 +3,22 @@ import type {
 	InvocationContext,
 } from './context.interface.ts';
 
-export class ContextualError {
+export class ContextualError extends Error {
 	parent: Error;
 	invocation: InvocationContext;
-	stack: ErrorContext[];
+	contexts: ErrorContext[];
 
 	constructor(err: Error) {
+		super(err.message);
+
+		this.name = 'ContextualError';
 		this.parent = err;
-		this.stack = [];
+		this.contexts = [];
+
+		// keep the stack from where it was thrown, not where it got wrapped
+		if (err.stack) {
+			this.stack = err.stack;
+		}
 	}
 
 	setInvocation(invocation: InvocationContext) {
@@ -20,7 +28,7 @@ export class ContextualError {
 	}
 
 	addContext(settings: ErrorContext) {
-		this.stack.push(settings);
+		this.contexts.push(settings);
 
 		return this;
 	}
@@ -32,7 +40,7 @@ export class ContextualError {
 
 			...this.invocation,
 
-			stack: this.stack,
+			stack: this.contexts,
 		};
 	}
 
@@ -50,9 +58,9 @@ export class ContextualError {
 			builder.push(`> stack: ${this.parent.stack.toString()}`);
 		}
 
-		if (this.stack) {
+		if (this.contexts.length) {
 			builder.push('> context trace');
-			this.stack.forEach((row) => {
+			this.contexts.forEach((row) => {
 				builder.push('  >' + JSON.stringify(row, null, 2));
 			});
 		}
@@ -65,20 +73,14 @@ export function extendError(
 	ex: Error | ContextualError,
 	settings: ErrorContext,
 ): ContextualError {
-	const err =
-		ex instanceof ContextualError ? ex : new ContextualError(<Error>ex);
-
-	return err.addContext(settings);
+	return wrapError(ex).addContext(settings);
 }
 
 export function assignError(
 	ex: Error | ContextualError,
 	settings: InvocationContext,
 ): ContextualError {
-	const err =
-		ex instanceof ContextualError ? ex : new ContextualError(<Error>ex);
-
-	return err.setInvocation(settings);
+	return wrapError(ex).setInvocation(settings);
 }
 
 export function wrapError(ex: Error | ContextualError): ContextualError {

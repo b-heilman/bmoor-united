@@ -11,7 +11,7 @@ export function format(
 
 	let rtn = '';
 
-	if (type === 'number') {
+	if (type === 'number' && value !== null && value !== undefined) {
 		// If we want no precision
 		if (settings.precision === 0) {
 			value = parseInt(<string>value);
@@ -21,7 +21,9 @@ export function format(
 	const align = settings.align || 'left';
 	const length = settings.length || 0;
 
-	if (type === 'number') {
+	if (value === null || value === undefined) {
+		// nothing to show, fall through to padding
+	} else if (type === 'number') {
 		if (settings.precision) {
 			rtn = parseFloat(<string>value).toFixed(settings.precision);
 		} else {

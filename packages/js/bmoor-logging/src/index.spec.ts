@@ -113,4 +113,25 @@ describe('@bmoor/logging', function () {
 			});
 		});
 	});
+	describe('level', function () {
+		it('should not crash on an unset level', async function () {
+			let logged = false;
+
+			const logger = new Logging({
+				level: undefined,
+				write: async () => {
+					logged = true;
+				},
+			});
+
+			await logger.log(
+				{
+					message: 'hello',
+				},
+				ERROR,
+			);
+
+			expect(logged).to.equal(true);
+		});
+	});
 });

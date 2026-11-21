@@ -1,8 +1,9 @@
 export type * from './builder/jsonschema.interface.ts';
-export type * from './environment.interface.ts';
+export type * from './dictionary.interface.ts';
 export type {
 	FieldInfo,
 	FieldJSON,
+	FieldType,
 	FieldPathLink,
 	FieldInterface,
 	FieldReference,
@@ -16,7 +17,7 @@ export type * from './validator.interface.ts';
 export {FieldNeed} from './field.interface.ts';
 export {generateJsonSchema} from './builder/jsonschema.ts';
 export {generateTypescript} from './builder/typescript.ts';
-export {Environment} from './environment.ts';
+export {Dictionary} from './dictionary.ts';
 export {Field} from './field.ts';
 export {Schema, reduceStructure} from './schema.ts';
 export {types, Typing} from './typing.ts';

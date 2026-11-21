@@ -1,4 +1,4 @@
-import {EnvironmentInterface} from './environment.interface.ts';
+import {DictionaryInterface} from './dictionary.interface.ts';
 import {FieldInterface} from './field.interface.ts';
 import type {
 	ValidationError,
@@ -7,7 +7,7 @@ import type {
 } from './validation.interface.ts';
 
 export interface ValidatorInterface {
-	setEnvironment(know: EnvironmentInterface);
+	setDictionary(know: DictionaryInterface);
 
 	define(types: Record<ValidationReference, ValidationFn>);
 	addValidation(type: ValidationReference, info: ValidationFn): void;

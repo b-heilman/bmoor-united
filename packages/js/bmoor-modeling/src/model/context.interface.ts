@@ -1,4 +1,4 @@
-import {FieldType, SchemaContextInterface} from '@bmoor/schema';
+import type {FieldType, SchemaContextInterface} from '@bmoor/schema';
 
 import type {ConvertFn} from '../converter.interface.ts';
 import type {HookInterface, HookReference} from '../hook.interface.ts';

@@ -9,6 +9,10 @@ import type {
 } from './field.interface.ts';
 import {Field} from './field.ts';
 import type {
+	RelationshipJSON,
+	RelationshipReference,
+} from './relationship.interface.ts';
+import type {
 	SchemaFieldSet,
 	SchemaInterface,
 	SchemaJSON,
@@ -43,31 +47,48 @@ export function reduceStructure(
 
 export class Schema implements SchemaInterface {
 	fields: Record<FieldReference, FieldInterface>;
-	settings: SchemaJSON;
+	settings: SchemaSettings;
 
 	constructor(schema: SchemaSettings) {
 		this.settings = schema; // I'll probably change this later, but for now, is what it is
-		this.fields = this.defineFields();
+
+		this.defineFields();
 	}
 
-	defineFields(): Record<FieldReference, FieldInterface> {
+	assignField(ref: FieldReference, field: FieldInterface) {
+		field.setSchema(this);
+
+		this.fields[ref] = field;
+	}
+
+	defineFields() {
 		const schema = this.settings;
-		const fields: FieldJSON[] = reduceStructure(schema.structure).map(
-			(field) =>
-				Object.assign(field, {
-					info: schema.info[field.ref],
-				}),
-		);
 
-		return fields.reduce((agg, fieldSchema, dex) => {
-			const field = new Field(fieldSchema);
-			const ref = field.getReference() || 'field_' + dex;
+		if ('info' in schema) {
+			// base defintion
+			const fields: FieldJSON[] = reduceStructure(schema.structure).map(
+				(field) =>
+					Object.assign(field, {
+						info: schema.info[field.ref],
+					}),
+			);
 
-			// TODO: I should make sure all types are actually defined
-			agg[ref] = field;
+			this.fields = {};
+			fields.forEach((fieldSchema, dex) => {
+				const field = new Field(fieldSchema);
+				const ref = field.getReference() || 'field_' + dex;
 
-			return agg;
-		}, {});
+				return this.assignField(ref, field);
+			});
+		} else {
+			// synthetic schema, the fields are already built and point back to their source
+			this.fields = {};
+			schema.structure.forEach((field, dex) => {
+				const ref = field.getReference() || 'field_' + dex;
+
+				return this.assignField(ref, field);
+			});
+		}
 	}
 
 	getReference(): SchemaReference {
@@ -86,10 +107,38 @@ export class Schema implements SchemaInterface {
 	}
 
 	getMountFields(): FieldInterface[] {
-		return this.getFields().filter((field) => {
-			const info = field.getInfo();
-			return 'mount' in info;
-		});
+		return this.getFields().filter(
+			(field) => this.getMountRelationship(field.getReference()) !== null,
+		);
+	}
+
+	getRelationships(): RelationshipJSON[] {
+		if ('relationships' in this.settings && this.settings.relationships) {
+			return this.settings.relationships;
+		} else {
+			return [];
+		}
+	}
+
+	getRelationship(ref: RelationshipReference): RelationshipJSON {
+		for (const relationship of this.getRelationships()) {
+			if (relationship.reference === ref) {
+				return relationship;
+			}
+		}
+
+		return null;
+	}
+
+	// the relationship whose nested data lives on this field, if there is one
+	getMountRelationship(ref: FieldReference): RelationshipJSON {
+		for (const relationship of this.getRelationships()) {
+			if (relationship.mount === ref) {
+				return relationship;
+			}
+		}
+
+		return null;
 	}
 
 	getFields(): FieldInterface[] {
@@ -121,6 +170,19 @@ export class Schema implements SchemaInterface {
 	}
 
 	toJSON(): SchemaJSON {
-		return this.settings;
+		if ('info' in this.settings) {
+			return this.settings;
+		} else {
+			const rtn = {
+				reference: this.settings.reference,
+				structure: [],
+			};
+
+			for (const field of Object.values(this.fields)) {
+				rtn.structure.push(field.toJSON());
+			}
+
+			return rtn;
+		}
 	}
 }

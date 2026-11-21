@@ -1,4 +1,4 @@
-import {EnvironmentInterface} from '../environment.interface.ts';
+import {DictionaryInterface} from '../dictionary.interface.ts';
 import type {SchemaInterface} from '../schema.interface.ts';
 import type {
 	BuilderJSONSchemaNode,
@@ -6,7 +6,7 @@ import type {
 } from './jsonschema.interface.ts';
 
 export function generateJsonSchema(
-	env: EnvironmentInterface,
+	env: DictionaryInterface,
 	schema: SchemaInterface,
 ): BuilderJSONSchemaObject {
 	const types = env.getTyping();

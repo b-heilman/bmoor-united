@@ -17,7 +17,7 @@
   "bugs": {
     "url": "https://github.com/b-heilman/bmoor-united/issues"
   },
-  "homepage": "https://github.com/b-heilman/bmoor-united/blob/main/packages/bmoor-compare/README.md",
+  "homepage": "https://github.com/b-heilman/bmoor-united/blob/main/packages/js/bmoor-compare/README.md",
   "dependencies": {},
   "scripts": {
     "build": "mkdir -p dist/; cp -r src/ dist/src;  cp package.json dist/package.json",

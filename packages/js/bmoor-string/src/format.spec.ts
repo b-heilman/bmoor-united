@@ -89,4 +89,21 @@ describe('@bmoor-string/format', function () {
 			).to.equal('   12.567');
 		});
 	});
+	describe('format - missing values', function () {
+		it('should render null and undefined as blank', function () {
+			expect(
+				format(undefined, {
+					type: 'number',
+				}),
+			).to.equal('');
+
+			expect(
+				format(null, {
+					type: 'number',
+					precision: 0,
+					length: 3,
+				}),
+			).to.equal('   ');
+		});
+	});
 });

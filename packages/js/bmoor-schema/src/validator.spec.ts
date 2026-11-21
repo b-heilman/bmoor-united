@@ -1,6 +1,6 @@
 import {expect} from 'chai';
 
-import {Environment} from './environment.ts';
+import {Dictionary} from './dictionary.ts';
 import {FieldNeed} from './field.interface.ts';
 import {Field} from './field.ts';
 import {Schema} from './schema.ts';
@@ -9,12 +9,12 @@ import {types} from './typing.ts';
 import {validator} from './validator.ts';
 
 describe('@bmoor/schema :: Validator', function () {
-	let env: Environment<TypingAlias>;
+	let env: Dictionary<TypingAlias>;
 
 	beforeEach(function () {
-		env = new Environment<TypingAlias>(types);
+		env = new Dictionary<TypingAlias>(types);
 
-		validator.setEnvironment(env);
+		validator.setDictionary(env);
 	});
 
 	describe('validateField', function () {
@@ -334,9 +334,9 @@ describe('@bmoor/schema :: Validator', function () {
 	describe('missing validations', function () {
 		it('should still work', async function () {
 			const myTypes = types.clone();
-			const myEnv = new Environment<TypingAlias>(myTypes);
+			const myEnv = new Dictionary<TypingAlias>(myTypes);
 
-			validator.setEnvironment(myEnv);
+			validator.setDictionary(myEnv);
 
 			myTypes.addType('missing', {
 				alias: {
@@ -366,10 +366,10 @@ describe('@bmoor/schema :: Validator', function () {
 	});
 
 	describe('validateSchema', function () {
-		let knowledge: Environment<TypingAlias>;
+		let knowledge: Dictionary<TypingAlias>;
 
 		beforeEach(function () {
-			knowledge = new Environment<TypingAlias>(types);
+			knowledge = new Dictionary<TypingAlias>(types);
 
 			knowledge.addSchema(
 				new Schema({
@@ -488,6 +488,196 @@ describe('@bmoor/schema :: Validator', function () {
 			const ref2 = knowledge.getSchema('s-2').getReference();
 
 			expect(ref2).to.deep.equal('s-2');
+		});
+	});
+	describe('validateField - types', function () {
+		it('should report an unknown type', async function () {
+			const res = await validator.validateField(
+				{
+					value: 'foo',
+				},
+				new Field({
+					path: 'value',
+					info: {
+						type: 'not-a-type',
+					},
+				}),
+			);
+
+			expect(res).to.equal('is an unknown type');
+		});
+
+		it('should enforce need when a type has no validations', async function () {
+			const myTypes = types.clone();
+
+			myTypes.addType('anything', {
+				alias: {
+					json: 'any',
+					typescript: 'any',
+					python: 'Any',
+				},
+				info: {
+					validations: [],
+				},
+			});
+
+			validator.setDictionary(new Dictionary<TypingAlias>(myTypes));
+
+			const res = await validator.validateField(
+				{},
+				new Field({
+					path: 'value',
+					info: {
+						type: 'anything',
+						need: FieldNeed.required,
+					},
+				}),
+			);
+
+			expect(res).to.equal('is required');
+		});
+	});
+
+	describe('validateSchema - mounts', function () {
+		let dict: Dictionary<TypingAlias>;
+
+		beforeEach(function () {
+			dict = new Dictionary<TypingAlias>(types);
+
+			dict.addSchema(
+				new Schema({
+					reference: 'child',
+					info: {
+						name: {
+							type: 'string',
+							need: FieldNeed.required,
+						},
+					},
+					structure: [
+						{
+							path: 'name',
+							ref: 'name',
+						},
+					],
+				}),
+			);
+
+			dict.addSchema(
+				new Schema({
+					reference: 'parent',
+					info: {
+						id: {
+							type: 'string',
+						},
+						favorite: {
+							type: 'object',
+						},
+						children: {
+							type: 'object',
+							isMany: true,
+						},
+					},
+					structure: [
+						{
+							path: 'id',
+							ref: 'id',
+						},
+						{
+							path: 'favorite',
+							ref: 'favorite',
+						},
+						{
+							path: 'children',
+							ref: 'children',
+						},
+					],
+					relationships: [
+						{
+							reference: 'favorite',
+							type: 'toOne',
+							mount: 'favorite',
+							fields: ['id'],
+							other: 'child',
+							otherFields: ['name'],
+						},
+						{
+							reference: 'children',
+							type: 'toMany',
+							mount: 'children',
+							fields: ['id'],
+							other: 'child',
+							otherFields: ['name'],
+						},
+					],
+				}),
+			);
+
+			validator.setDictionary(dict);
+		});
+
+		it('should pass valid nested data', async function () {
+			const res = await validator.validateSchema(
+				dict.getSchema('parent'),
+				{
+					id: 'p-1',
+					favorite: {
+						name: 'a',
+					},
+					children: [
+						{
+							name: 'b',
+						},
+						{
+							name: 'c',
+						},
+					],
+				},
+			);
+
+			expect(res).to.deep.equal([]);
+		});
+
+		it('should skip mounts with no data', async function () {
+			const res = await validator.validateSchema(
+				dict.getSchema('parent'),
+				{
+					id: 'p-1',
+				},
+			);
+
+			expect(res).to.deep.equal([]);
+		});
+
+		it('should validate a toOne mount', async function () {
+			const res = await validator.validateSchema(
+				dict.getSchema('parent'),
+				{
+					id: 'p-1',
+					favorite: {},
+				},
+			);
+
+			expect(res).to.deep.equal(['is required']);
+		});
+
+		it('should validate every item of a toMany mount', async function () {
+			const res = await validator.validateSchema(
+				dict.getSchema('parent'),
+				{
+					id: 'p-1',
+					children: [
+						{
+							name: 'ok',
+						},
+						{},
+						{
+							name: 5,
+						},
+					],
+				},
+			);
+
+			expect(res).to.deep.equal(['is required', 'is not a string']);
 		});
 	});
 });

@@ -1,7 +1,7 @@
 import {DynamicObject, set} from '@bmoor/object';
 import {toCamelCase} from '@bmoor/string';
 
-import {EnvironmentInterface} from '../environment.interface.ts';
+import type {DictionaryInterface} from '../dictionary.interface.ts';
 import {FieldNeed} from '../field.interface.ts';
 import type {SchemaInterface} from '../schema.interface.ts';
 
@@ -33,7 +33,7 @@ export function dictToTypescript(
 }
 
 export function generateTypescript(
-	env: EnvironmentInterface,
+	env: DictionaryInterface,
 	schema: SchemaInterface,
 ): string {
 	const root = {};
@@ -41,13 +41,15 @@ export function generateTypescript(
 
 	for (const field of schema.getFields()) {
 		const info = field.getInfo();
+		const mount = schema.getMountRelationship(field.getReference());
 
-		//if ('mount' in info) {
-		//	type = toCamelCase(
-		//		schema.getRelationship(info.mount).other.getReference(),
-		//	);
-
-		const type = env.getTyping().getType(field.getType()).alias.typescript;
+		// a mount gets typed as the interface of the schema it holds
+		let type = null;
+		if (mount) {
+			type = toCamelCase(mount.other);
+		} else {
+			type = env.getTyping().getType(field.getType()).alias.typescript;
+		}
 
 		set(
 			root,

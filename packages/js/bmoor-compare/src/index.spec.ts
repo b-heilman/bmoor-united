@@ -146,7 +146,10 @@ export const results = describe('@bmoor/compare', function () {
 			expect(isEmpty([])).to.equal(true);
 			expect(isEmpty({})).to.equal(true);
 			expect(isEmpty(t)).to.equal(true);
-			expect(isEmpty(null)).to.equal(false);
+			expect(isEmpty(null)).to.equal(true);
+			expect(isEmpty('')).to.equal(true);
+			expect(isEmpty('a')).to.equal(false);
+			expect(isEmpty(0)).to.equal(false);
 			expect(isEmpty([0])).to.equal(false);
 			expect(isEmpty({v: 0})).to.equal(false);
 		});

@@ -43,4 +43,25 @@ describe('@bmoor-string/array', function () {
 			);
 		});
 	});
+	describe('headings', function () {
+		it('should not apply number formatting to headings', function () {
+			expect(
+				prettyArray(
+					[
+						{
+							n: 1.5,
+						},
+					],
+					{
+						columns: {
+							n: {
+								type: 'number',
+								precision: 2,
+							},
+						},
+					},
+				),
+			).to.equal('h:\tn\n0:\t1.50');
+		});
+	});
 });

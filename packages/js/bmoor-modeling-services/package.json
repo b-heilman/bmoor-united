@@ -2,7 +2,7 @@
   "name": "@bmoor/modeling-services",
   "version": "1.0.0",
   "type": "module",
-  "description": "Describing a data's structure in a way that is friendlier for databases",
+  "description": "Services that expose models to databases and APIs",
   "main": "src/index.ts",
   "files": [
     "src/*[!.spec].js",
@@ -17,8 +17,12 @@
   "bugs": {
     "url": "https://github.com/b-heilman/bmoor-united/issues"
   },
-  "homepage": "https://github.com/b-heilman/bmoor-united/blob/main/packages/bmoor-error/README.md",
-  "dependencies": {},
+  "homepage": "https://github.com/b-heilman/bmoor-united/blob/main/packages/js/bmoor-modeling-services/README.md",
+  "dependencies": {
+    "@bmoor/context": "^1.0.0",
+    "@bmoor/modeling": "^1.0.0",
+    "@bmoor/schema": "^1.0.0"
+  },
   "scripts": {
     "build": "mkdir -p dist/; cp -r src/ dist/src;  cp package.json dist/package.json",
     "lint": "eslint --fix ./src",

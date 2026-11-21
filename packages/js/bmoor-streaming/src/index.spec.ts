@@ -259,4 +259,79 @@ describe('@bmoor/stream', function () {
 			});
 		});
 	});
+	describe('parallel - results', function () {
+		it('should drop null results instead of ending', async function () {
+			const res = await promisefy(
+				Readable.from([1, 2, 3]).pipe(
+					parallel(async function (x) {
+						if (x === 1) {
+							return null;
+						} else {
+							return x;
+						}
+					}),
+				),
+			);
+
+			expect(res.sort()).to.deep.equal([2, 3]);
+		});
+
+		it('should surface errors from fn', async function () {
+			const stream = Readable.from([1, 2]).pipe(
+				parallel(async function (x) {
+					if (x === 1) {
+						throw new Error('fn failed');
+					} else {
+						return x;
+					}
+				}),
+			);
+
+			let failed = null;
+			try {
+				await promisefy(stream);
+			} catch (ex) {
+				failed = ex.message;
+			}
+
+			expect(failed).to.equal('fn failed');
+		});
+
+		it('should respect the limit', async function () {
+			let active = 0;
+			let peak = 0;
+
+			const res = await promisefy(
+				Readable.from([1, 2, 3, 4, 5, 6]).pipe(
+					parallel(async function (x) {
+						active++;
+						peak = Math.max(peak, active);
+						await pause(5);
+						active--;
+
+						return x;
+					}, 2),
+				),
+			);
+
+			expect(res.length).to.equal(6);
+			expect(peak).to.equal(2);
+		});
+	});
+
+	describe('stringify - values', function () {
+		it('should escape keys and honor toJSON', async function () {
+			const res = await promisefy(
+				stringify({
+					'a"b': 1,
+					when: new Date(0),
+				}),
+			);
+
+			expect(JSON.parse(res.join(''))).to.deep.equal({
+				'a"b': 1,
+				when: '1970-01-01T00:00:00.000Z',
+			});
+		});
+	});
 });

@@ -109,28 +109,29 @@ export function isArray(value: unknown) {
 
 /**
  * Tests if the value has no content.
+ * If array like, has length == 0.
  * If an object, has no own properties.
- * If array, has length == 0.
- * If other, is not defined
+ * If a string, is ''.
+ * If other, is undefined or null
  *
  * @function isEmpty
  * @param {*} value The variable to test
  * @return {boolean}
  **/
 export function isEmpty(value: unknown) {
-	if (isObject(value)) {
+	if (isArrayLike(value)) {
+		return (<ArrayLike<unknown>>value).length === 0;
+	} else if (isObject(value)) {
 		for (const key in <object>value) {
 			if (Object.prototype.hasOwnProperty.call(value, key)) {
 				return false;
 			}
 		}
-	} else if (isArrayLike(value)) {
-		const arr = <Array<unknown>>value;
 
-		return arr.length === 0;
+		return true;
+	} else if (isString(value)) {
+		return value === '';
 	} else {
-		return isUndefined(value);
+		return value === undefined || value === null;
 	}
-
-	return true;
 }

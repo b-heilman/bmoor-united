@@ -2,7 +2,7 @@
   "name": "@bmoor/path",
   "version": "1.0.0",
   "type": "module",
-  "description": "Better ways to work with objects",
+  "description": "Parse and map paths through objects",
   "main": "src/index.ts",
   "files": [
     "src/*[!.spec].js",
@@ -17,9 +17,11 @@
   "bugs": {
     "url": "https://github.com/b-heilman/bmoor-united/issues"
   },
-  "homepage": "https://github.com/b-heilman/bmoor-united/blob/main/packages/bmoor-path/README.md",
+  "homepage": "https://github.com/b-heilman/bmoor-united/blob/main/packages/js/bmoor-path/README.md",
   "dependencies": {
-    "@bmoor/compiler": "^1.0.0"
+    "@bmoor/compare": "^1.0.0",
+    "@bmoor/compiler": "^1.0.0",
+    "@bmoor/object": "^1.0.0"
   },
   "scripts": {
     "build": "mkdir -p dist/; cp -r src/ dist/src;  cp package.json dist/package.json",
