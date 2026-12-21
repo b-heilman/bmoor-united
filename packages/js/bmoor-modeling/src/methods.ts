@@ -1,8 +1,8 @@
 import {DynamicObject} from '@bmoor/object';
-import {SchemaFormatInterface} from '@bmoor/schema';
+import {DictionaryInterface} from '@bmoor/schema';
 
 export function dictToGraphql(
-	ctx: SchemaFormatInterface,
+	ctx: DictionaryInterface,
 	root: DynamicObject,
 	namespace: string,
 ): string {
@@ -11,7 +11,7 @@ export function dictToGraphql(
 
 	for (const [key, value] of Object.entries(root)) {
 		if (typeof value === 'object') {
-			const child = ctx.formatName(namespace + '_' + key, 'typescript');
+			const child = ctx.formatName(namespace + '_' + key);
 
 			children.push(dictToGraphql(ctx, value, child));
 			schema.push(key + ': ' + child);

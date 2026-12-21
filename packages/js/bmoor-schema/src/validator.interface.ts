@@ -1,5 +1,6 @@
 import {DictionaryInterface} from './dictionary.interface.ts';
 import {FieldInterface} from './field.interface.ts';
+import {SchemaInterface} from './schema.interface.ts';
 import type {
 	ValidationError,
 	ValidationFn,
@@ -18,4 +19,9 @@ export interface ValidatorInterface {
 		value: any,
 		info: FieldInterface,
 	): Promise<ValidationError>;
+	validateSchema(
+		schema: SchemaInterface,
+		// eslint-disable-next-line  @typescript-eslint/no-explicit-any
+		obj: any,
+	): Promise<ValidationError[]>;
 }

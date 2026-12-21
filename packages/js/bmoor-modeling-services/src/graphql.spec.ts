@@ -14,19 +14,19 @@ import {
 	hooks,
 	types,
 } from '@bmoor/modeling';
-import {validations} from '@bmoor/schema';
+import {FieldNeed} from '@bmoor/schema';
 
 import {Graphql} from './graphql.ts';
 
 describe('@bmoor/modeling-services : graphql', function () {
-	const modelCtx = new ModelContext(types, validations, hooks, converter);
+	const modelCtx = new ModelContext(hooks, converter);
 	let env: EnvironmentContext;
 	let adapter1: ServiceAdapterInterface;
 	let adapter2: ServiceAdapterInterface;
 	let adapter3: ServiceAdapterInterface;
 
 	beforeEach(function () {
-		env = new EnvironmentContext();
+		env = new EnvironmentContext(types);
 
 		adapter1 = {
 			async create() {
@@ -79,7 +79,7 @@ describe('@bmoor/modeling-services : graphql', function () {
 					reference: 's-1',
 					info: {
 						foo: {
-							use: 'primary',
+							primary: true,
 							type: 'string',
 						},
 						bar: {
@@ -109,7 +109,7 @@ describe('@bmoor/modeling-services : graphql', function () {
 					reference: 's-2',
 					info: {
 						hello: {
-							use: 'primary',
+							primary: true,
 							type: 'string',
 						},
 						world: {
@@ -147,19 +147,17 @@ describe('@bmoor/modeling-services : graphql', function () {
 					reference: 's-3',
 					info: {
 						id: {
-							use: 'primary',
+							primary: true,
 							type: 'string',
 						},
 						otherId: {
-							required: true,
+							need: FieldNeed.required,
 							type: 'string',
 						},
 						mount: {
-							use: 'synthetic',
 							type: 'array',
 						},
 						parent: {
-							use: 'synthetic',
 							type: 'object',
 						},
 					},
@@ -185,6 +183,7 @@ describe('@bmoor/modeling-services : graphql', function () {
 						{
 							reference: 'parent',
 							type: 'toOne',
+							mount: 'parent',
 							fields: ['otherId'],
 							other: 's-2',
 							otherFields: ['hello'],
@@ -192,6 +191,7 @@ describe('@bmoor/modeling-services : graphql', function () {
 						{
 							reference: 'mount',
 							type: 'toMany',
+							mount: 'mount',
 							fields: ['id'],
 							other: 's-1',
 							otherFields: ['foo'],
@@ -207,7 +207,7 @@ describe('@bmoor/modeling-services : graphql', function () {
 
 	describe('toGraphQL', function () {
 		it('should properly generate graphql', function () {
-			const graphql = new Graphql(modelCtx, env, {
+			const graphql = new Graphql(env, {
 				query: {
 					entry: {
 						schema: 's-1',
@@ -248,7 +248,7 @@ type Query {
 
 	describe('toResolvers', function () {
 		it('should properly define needed resolvers', async function () {
-			const graphql = new Graphql(modelCtx, env, {
+			const graphql = new Graphql(env, {
 				query: {
 					entry: {
 						schema: 's-1',
@@ -428,7 +428,7 @@ type Query {
 		let server;
 
 		beforeEach(function () {
-			const graphql = new Graphql(modelCtx, env, {
+			const graphql = new Graphql(env, {
 				query: {
 					entry: {
 						schema: 's-1',

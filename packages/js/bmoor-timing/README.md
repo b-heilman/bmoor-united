@@ -1,5 +1,17 @@
-Do not use this library, I am still working on publishing patterns
+# @bmoor/timing
 
-https://docs.npmjs.com/creating-and-publishing-scoped-public-packages
+Timing helpers. Right now that's only `pause`.
 
-https://docs.npmjs.com/using-private-packages-in-a-ci-cd-workflow
+## Where it fits
+
+A foundation package with no dependencies. `@bmoor/streaming` uses it in its tests to
+simulate slow work.
+
+## Usage
+
+```ts
+import {pause} from '@bmoor/timing';
+
+await pause(100); // wait 100ms
+await pause(); // wait 1ms, enough to yield to the event loop
+```

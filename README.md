@@ -5,15 +5,13 @@ I'm working on getting bmoor ported over to a typescript monorepo.  While I am d
 
 ### Add new package
 ```
-npm init -w ./packages/<new package name>
+npm init -w ./packages/js/<new package name>
 ```
 
 ## How the packages fit together
 
 The arrows point from a package to the packages it depends on. This map comes from the
 `@bmoor/*` imports in each package's `src/` (runtime code only, spec files left out).
-Some of these imports are not yet listed in the package's `package.json`; see
-[Undeclared dependencies](#undeclared-dependencies).
 
 ```mermaid
 graph BT
@@ -103,23 +101,8 @@ Layer 0   error   compare   compiler   index   timing
 | Location | What it is |
 | --- | --- |
 | `packages/python/modeling` | Python modeling pipeline (orchestrator, components, actors) on PyTorch. It does not depend on any JS package. |
+| `packages/python/pytorch` | Pinned PyTorch requirements for the Python code. |
+| `packages/python/logger.py` | Shared Python logger, with the level set by the `VERBOSE` or `LOGGING` environment variable. |
 | `skunk_works/nfl_analysis` | Experimental app built on the compute/graph family. |
 | `skunk_works/nfl_crawler` | Experimental data crawler. It does not use any `@bmoor/*` package. |
 | `todo/bmoor-compute-football` | Parked package. It imports `@bmoor/compute` and a removed `@bmoor/interval` (now part of `@bmoor/graph-compute`). |
-
-### Undeclared dependencies
-
-These packages import other `@bmoor/*` packages in `src/` without listing them in
-`package.json`. They resolve today only because npm workspaces link every package.
-
-| Package | Imports not in `package.json` |
-| --- | --- |
-| `@bmoor/compute` | context, index |
-| `@bmoor/context` | error |
-| `@bmoor/graph` | compute, context, object |
-| `@bmoor/graph-compute` | compute, context, graph, index |
-| `@bmoor/modeling` | compiler, object, path, schema |
-| `@bmoor/modeling-services` | context, modeling, schema |
-| `@bmoor/path` | compare, object |
-| `@bmoor/schema` | compare, error, object, path, string |
-| `@bmoor/string` | object |

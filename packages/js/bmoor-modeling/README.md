@@ -1,2 +1,107 @@
-#----------- Thoughts -----------
+# @bmoor/modeling
+
+Models are schemas that know how to be stored: hooks run on create, read and update,
+values convert between types, and a `Service` runs the reads and writes through an
+adapter you supply.
+
+## Where it fits
+
+Depends on `@bmoor/schema` (a `Model` is a `Schema`), `@bmoor/path`, `@bmoor/compiler`,
+`@bmoor/object` and `@bmoor/context`. It is where the data modeling family meets
+storage: you write the adapter for your database, and `@bmoor/modeling-services` puts a
+GraphQL API in front of the services.
+
+The main pieces:
+
+- `ModelContext`: the shared hooks and converters.
+- `Model`: a schema plus per-field hooks, and optional `external` and `storage` shapes.
+- `Service`: create, read, update, delete and search for one model, through an adapter.
+  It runs an optional controller (permission checks) and validator.
+- `EnvironmentContext`: a `Dictionary` of every model, plus the services that run them.
+
+## Usage
+
+```ts
+import {EnvironmentContext, Model, ModelContext, Service, converter, hooks, types} from '@bmoor/modeling';
+import {FieldNeed, validator} from '@bmoor/schema';
+
+const ctx = new ModelContext(hooks, converter);
+const env = new EnvironmentContext(types);
+
+const authorModel = new Model(ctx, {
+	reference: 'author',
+	info: {
+		id: {
+			type: 'string',
+			primary: true,
+		},
+		name: {
+			type: 'string',
+			need: FieldNeed.required,
+		},
+		createdAt: {
+			type: 'number',
+		},
+	},
+	structure: {
+		id: 'id',
+		name: 'name',
+		createdAt: 'createdAt',
+	},
+	hooks: {
+		createdAt: 'createTimestamp', // set to Date.now() on create
+	},
+});
+
+// the adapter is the only part that talks to storage
+const adapter = {
+	async create(ctx, request) {
+		return db.insert(request.model.name, request.params);
+	},
+	async read(ctx, request) {
+		return db.select(request);
+	},
+	async update(ctx, request) {
+		return db.update(request);
+	},
+};
+
+const authors = new Service(authorModel, {
+	adapter,
+	validator, // optional, without it nothing is validated
+});
+
+env.addService(authors);
+validator.setDictionary(env);
+
+await authors.create(callCtx, [{id: 'a-1', name: 'Bob'}]);
+// [{id: 'a-1', name: 'Bob', createdAt: 1797650677342}]
+
+await authors.create(callCtx, [{id: 'a-2'}]); // throws 'is required'
+
+await authors.read(callCtx, [{id: 'a-1'}]);
+```
+
+`callCtx` is the caller's security context (`ContextSecurityInterface` from
+`@bmoor/context`). For partial updates, pass `updateSchema` (a synthetic schema from
+`@bmoor/schema`) and updates are validated against it.
+
+`BuilderGraphql` writes the GraphQL type for one model:
+
+```ts
+import {BuilderGraphql} from '@bmoor/modeling';
+
+const builder = new BuilderGraphql(env);
+builder.addSchema(env.getSchema('author'));
+
+builder.toString();
+// type author {
+// 	id: ID!
+// 	name: String!
+// 	createdAt: Float
+// }
+```
+
+## Thoughts
+
 In the former version of this, I had internal and external schemas.  The problem became, which do you write your logic against?  Instead, I want to create external - internal - storage schemas.  External and storage will be extensions of internal fields.  All create, read, update, delete, etc actions will be written against the internal structure

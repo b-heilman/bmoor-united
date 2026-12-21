@@ -1,5 +1,28 @@
-Do not use this library, I am still working on publishing patterns
+# @bmoor/compare
 
-https://docs.npmjs.com/creating-and-publishing-scoped-public-packages
+Small type checks: `isString`, `isNumber`, `isObject`, `isArray`, `isEmpty`, and so on.
 
-https://docs.npmjs.com/using-private-packages-in-a-ci-cd-workflow
+## Where it fits
+
+A foundation package with no dependencies. `@bmoor/object`, `@bmoor/path` and
+`@bmoor/schema` use it for their type checks.
+
+## Usage
+
+```ts
+import {isArrayLike, isEmpty, isObject, isString} from '@bmoor/compare';
+
+isString('hi'); // true
+isObject([]); // true, arrays are objects
+isArrayLike('ab'); // false, strings don't count
+
+isEmpty(''); // true
+isEmpty([]); // true
+isEmpty({}); // true
+isEmpty(null); // true
+isEmpty({a: 1}); // false
+isEmpty(0); // false, numbers are never empty
+```
+
+Also exported: `isUndefined`, `isDefined`, `isNumber`, `isFunction`, `isBoolean` and
+`isArray`.

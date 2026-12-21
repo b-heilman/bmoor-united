@@ -1,10 +1,7 @@
 import {
 	BuilderGraphql,
 	EnvironmentContextInterface,
-	ModelContextInterface,
-	ModelInterface,
 	ServiceInterface,
-	TypingJSON,
 	dictToGraphql,
 } from '@bmoor/modeling';
 
@@ -23,58 +20,61 @@ function createSchemaResolver(
 
 	return model.getRelationships().reduce(
 		(agg, relationship) => {
-			const other = nexus.getService(relationship.other);
-			const otherModel = other.getModel();
+			// only mounted relationships can be resolved, otherwise there's nowhere to put it
+			if (relationship.mount) {
+				const other = nexus.getService(relationship.other);
+				const otherModel = other.getModel();
 
-			// TODO: I need to test this, I don't think it's right way to plug in, need to test
-			//   with a '.' in the path.
-			agg[model.getField(relationship.reference).getPath()] = async (
-				src: GraphqlGenericType,
-				actions: GraphqlGenericType,
-			) => {
-				// This is the code that runs to process joins
-				const params = relationship.otherFields.reduce(
-					(mappedArgs, targetRef, i) => {
-						const srcField = model.getField(relationship.fields[i]);
-						const targetField = otherModel.getField(targetRef);
+				// TODO: I need to test this, I don't think it's right way to plug in, need to test
+				//   with a '.' in the path.
+				agg[model.getField(relationship.mount).getPath()] = async (
+					src: GraphqlGenericType,
+					actions: GraphqlGenericType,
+				) => {
+					// This is the code that runs to process joins
+					const params = relationship.otherFields.reduce(
+						(mappedArgs, targetRef, i) => {
+							const srcField = model.getField(relationship.fields[i]);
+							const targetField = otherModel.getField(targetRef);
 
-						targetField.write(mappedArgs, srcField.read(src));
+							targetField.write(mappedArgs, srcField.read(src));
 
-						return mappedArgs;
-					},
-					{},
-				);
+							return mappedArgs;
+						},
+						{},
+					);
 
-				// TODO: need to generate a security context here based on
-				//   what is passed
-				const callCtx = {
-					hasPermission() {
-						return true;
-					},
-					async hasClaim() {
-						return true;
-					},
-					hasFlag() {
-						return false;
-					},
-					getFlag() {
-						return null;
-					},
-					getVariable() {
-						return null;
-					},
-					getEnv() {
-						return null;
-					},
+					// TODO: need to generate a security context here based on
+					//   what is passed
+					const callCtx = {
+						hasPermission() {
+							return true;
+						},
+						async hasClaim() {
+							return true;
+						},
+						hasFlag() {
+							return false;
+						},
+						getFlag() {
+							return null;
+						},
+						getVariable() {
+							return null;
+						},
+						getEnv() {
+							return null;
+						},
+					};
+
+					const res = await other.externalSelect(callCtx, {
+						params,
+						actions,
+					});
+
+					return relationship.type === 'toMany' ? res : res[0];
 				};
-
-				const res = await other.externalSelect(callCtx, {
-					params,
-					actions,
-				});
-
-				return relationship.type === 'toMany' ? res : res[0];
-			};
+			}
 
 			return agg;
 		},
@@ -82,31 +82,23 @@ function createSchemaResolver(
 	);
 }
 
-export class Graphql<
-	TypingT extends TypingJSON,
-	ModelT extends ModelInterface,
-> {
-	env: EnvironmentContextInterface<ModelT>;
+export class Graphql {
+	env: EnvironmentContextInterface;
 	settings: GraphqlJSON;
-	modelCtx: ModelContextInterface<TypingT>;
 
-	constructor(
-		ctx: ModelContextInterface<TypingT>,
-		env: EnvironmentContextInterface<ModelT>,
-		settings: GraphqlJSON,
-	) {
+	constructor(env: EnvironmentContextInterface, settings: GraphqlJSON) {
 		this.env = env;
 		this.settings = settings;
-		this.modelCtx = ctx;
+	}
+
+	getGraphqlType(type: string): string {
+		return this.env.getTyping().getType(type).alias.graphql;
 	}
 
 	toString(): string {
 		const types = Object.values(this.env.getSchemas())
 			.map((schema) => {
-				const builder = new BuilderGraphql<TypingT>(
-					this.modelCtx,
-					this.env,
-				);
+				const builder = new BuilderGraphql(this.env);
 
 				builder.addSchema(schema);
 
@@ -118,9 +110,8 @@ export class Graphql<
 			(agg, [key, query]) => {
 				const service = this.env.getService(query.schema);
 
-				const type = this.modelCtx.formatName(
+				const type = this.env.formatName(
 					service.getModel().getReference(),
-					'graphql',
 				);
 				const single = query.single || false;
 
@@ -128,16 +119,14 @@ export class Graphql<
 
 				const params = primaries
 					.map((field) => {
-						const primaryType = this.modelCtx.getTyping(
-							field.getInfo().type,
-						).graphql;
+						const primaryType = this.getGraphqlType(field.getInfo().type);
 
 						return `${field.getReference()}: ${primaryType}!`;
 					})
 					.concat(
 						Object.entries(service.getSelectActionTypes() || {}).map(
 							([action, type]) => {
-								return `${action}: ${this.modelCtx.getTyping(type).graphql}`;
+								return `${action}: ${this.getGraphqlType(type)}`;
 							},
 						),
 					);
@@ -157,7 +146,7 @@ export class Graphql<
 					.join('\n') + '\n';
 		}
 
-		return `${custom}${types}\n${dictToGraphql(this.modelCtx, queries, 'Query')}`;
+		return `${custom}${types}\n${dictToGraphql(this.env, queries, 'Query')}`;
 	}
 
 	toResolvers(): GraphqlSchemaResolvers {
@@ -171,8 +160,7 @@ export class Graphql<
 			);
 
 			if (Object.keys(resolvers).length > 0) {
-				agg[this.modelCtx.formatName(schema.getReference(), 'graphql')] =
-					resolvers;
+				agg[this.env.formatName(schema.getReference())] = resolvers;
 			}
 
 			return agg;

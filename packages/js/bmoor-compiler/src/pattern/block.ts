@@ -32,6 +32,9 @@ export class BlockPattern extends Pattern {
 		const compare = str.substring(pos - this.begin.length + 1, pos + 1);
 
 		if (compare === this.begin) {
+			// the pattern gets reused, so every new block starts its own count
+			this.count = 1;
+
 			return new TokenizerState(pos + 1);
 		}
 

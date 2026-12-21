@@ -1,30 +1,29 @@
 import {DynamicObject, set} from '@bmoor/object';
 import {
 	FieldInterface,
+	FieldNeed,
 	RelationshipJSON,
 	SchemaInterface,
+	TypingReference,
 } from '@bmoor/schema';
 
 import type {EnvironmentContextInterface} from '../environment/context.interface.ts';
 import {dictToGraphql} from '../methods.ts';
-import type {ModelContextInterface} from '../model/context.interface.ts';
-import type {TypingJSON} from '../typing.interface.ts';
 
 // TODO: I need to handle multiple dimensions and sub types
 
-export class BuilderGraphql<TypingT extends TypingJSON = TypingJSON> {
-	ctx: ModelContextInterface<TypingT>;
+export class BuilderGraphql {
 	root: DynamicObject;
 	env: EnvironmentContextInterface;
 	schema?: SchemaInterface;
 
-	constructor(
-		ctx: ModelContextInterface<TypingT>,
-		env: EnvironmentContextInterface,
-	) {
-		this.ctx = ctx;
+	constructor(env: EnvironmentContextInterface) {
 		this.root = {};
 		this.env = env;
+	}
+
+	getGraphqlType(type: TypingReference): string {
+		return this.env.getTyping().getType(type).alias.graphql;
 	}
 
 	addSchema(schema: SchemaInterface) {
@@ -41,15 +40,18 @@ export class BuilderGraphql<TypingT extends TypingJSON = TypingJSON> {
 	addField(field: FieldInterface) {
 		const info = field.getInfo();
 
-		if (info.use !== 'synthetic') {
-			set(
-				this.root,
-				field.getPath(),
-				info.use === 'primary'
-					? 'ID!'
-					: this.ctx.getTyping(info.type).graphql +
-							(info.required ? '!' : ''),
-			);
+		// mounts get written out by their relationship
+		if (!this.schema.getMountRelationship(field.getReference())) {
+			let type = null;
+			if (info.primary) {
+				type = 'ID!';
+			} else {
+				type =
+					this.getGraphqlType(info.type) +
+					(info.need === FieldNeed.required ? '!' : '');
+			}
+
+			set(this.root, field.getPath(), type);
 		}
 	}
 
@@ -57,39 +59,42 @@ export class BuilderGraphql<TypingT extends TypingJSON = TypingJSON> {
 		schema: SchemaInterface,
 		relationship: RelationshipJSON,
 	) {
-		const service = this.env.getService(relationship.other);
-		const model = service.getModel();
+		// a relationship without a mount has nowhere to show up in the graph
+		if (relationship.mount) {
+			const service = this.env.getService(relationship.other);
+			const model = service.getModel();
 
-		const attrs = relationship.otherFields
-			.map((attr) => {
-				// TODO: I need to handle filters...
-				const otherField = model.getField(attr);
+			const attrs = relationship.otherFields
+				.map((attr) => {
+					// TODO: I need to handle filters...
+					const otherField = model.getField(attr);
 
-				return `${otherField.getReference()}: ${this.ctx.getTyping(otherField.getInfo().type).graphql}`;
-			})
-			.concat(
-				Object.entries(service.getSelectActionTypes() || {}).map(
-					([action, type]) => {
-						return `${action}: ${this.ctx.getTyping(type).graphql}`;
-					},
-				),
+					return `${otherField.getReference()}: ${this.getGraphqlType(otherField.getInfo().type)}`;
+				})
+				.concat(
+					Object.entries(service.getSelectActionTypes() || {}).map(
+						([action, type]) => {
+							return `${action}: ${this.getGraphqlType(type)}`;
+						},
+					),
+				);
+
+			const attributes = attrs.join(', ');
+
+			let result = this.env.formatName(model.getReference());
+			if (relationship.type === 'toMany') {
+				result = '[' + result + ']';
+			}
+
+			set(
+				this.root,
+				schema.getField(relationship.mount).getPath() +
+					'(' +
+					attributes +
+					')',
+				result,
 			);
-
-		const attributes = attrs.join(', ');
-
-		let result = this.ctx.formatName(model.getReference(), 'graphql');
-		if (relationship.type === 'toMany') {
-			result = '[' + result + ']';
 		}
-
-		set(
-			this.root,
-			schema.getField(relationship.reference).getPath() +
-				'(' +
-				attributes +
-				')',
-			result,
-		);
 	}
 
 	toJSON() {
@@ -97,11 +102,11 @@ export class BuilderGraphql<TypingT extends TypingJSON = TypingJSON> {
 	}
 
 	toString() {
-		const name = this.ctx.formatName(
-			this.schema?.getReference() || '__replace__',
-			'graphql',
-		);
+		let name = '__replace__';
+		if (this.schema) {
+			name = this.schema.getReference();
+		}
 
-		return dictToGraphql(this.ctx, this.root, name);
+		return dictToGraphql(this.env, this.root, this.env.formatName(name));
 	}
 }

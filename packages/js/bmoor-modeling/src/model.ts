@@ -132,7 +132,9 @@ export class Model<
 	};
 
 	constructor(ctx: ModelContextInterface, settings: ModelSettings) {
-		super(ctx, settings);
+		super(settings);
+
+		this.ctx = ctx;
 
 		if (Object.keys(this.externalPaths).length) {
 			this.inflator = reduceMapings(this, this.externalPaths, 'external');
@@ -147,7 +149,7 @@ export class Model<
 		}
 	}
 
-	defineFields(): Record<FieldReference, ModelFieldInterface> {
+	defineFields() {
 		const settings = this.settings;
 
 		if ('external' in settings) {
@@ -180,23 +182,13 @@ export class Model<
 			}),
 		);
 
-		const fieldDex = fields.reduce((agg, fieldSchema, dex) => {
+		this.fields = {};
+		fields.forEach((fieldSchema, dex) => {
 			const field = new ModelField(fieldSchema);
 			const ref = field.getReference() || 'field_' + dex;
 
-			agg[ref] = field;
-
-			if (settings.validators) {
-				const validator = settings.validators[ref];
-				if (validator) {
-					field.setValidator(validator);
-				}
-			}
-
-			return agg;
-		}, {});
-
-		return fieldDex;
+			this.assignField(ref, field);
+		});
 	}
 
 	getFields(): ModelFieldInterface[] {

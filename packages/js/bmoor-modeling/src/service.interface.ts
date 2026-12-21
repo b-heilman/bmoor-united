@@ -1,5 +1,9 @@
 import {DynamicObject} from '@bmoor/object';
-import {TypingReference} from '@bmoor/schema';
+import {
+	SchemaInterface,
+	TypingReference,
+	ValidatorInterface,
+} from '@bmoor/schema';
 
 import type {
 	ModelExternalGenerics,
@@ -49,6 +53,11 @@ export interface ServiceSettings<
 	adapter: ServiceAdapterInterface<StorageT>;
 	controller?: ServiceControllerInterface<InternalT>;
 	actions?: ServiceSelectSettings;
+	// without a validator nothing gets validated
+	validator?: ValidatorInterface;
+	// updates are partial, so they get checked against a synthetic schema of what an
+	// update is allowed to look like.  No schema, no update validation
+	updateSchema?: SchemaInterface;
 }
 
 export type ServiceDatumModifierFn<StructureT> = (

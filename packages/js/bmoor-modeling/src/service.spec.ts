@@ -1,7 +1,7 @@
 import {expect} from 'chai';
 import {stub} from 'sinon';
 
-import {validations} from '@bmoor/schema';
+import {Schema, SyntheticField, Validator} from '@bmoor/schema';
 
 import {converter} from './converter.ts';
 import {hooks} from './hooker.ts';
@@ -16,7 +16,6 @@ import {Service} from './service.ts';
 import type {ServiceAdapterInterface} from './service/adapter.interface.ts';
 import type {ServiceContextInterface} from './service/context.interface.ts';
 import type {ServiceControllerInterface} from './service/controller.interface.ts';
-import {types} from './typing.ts';
 
 describe('@bmoor-modeling::Service', function () {
 	type InternalT = ServiceInternalGenerics;
@@ -31,7 +30,7 @@ describe('@bmoor-modeling::Service', function () {
 	let callCtx: ServiceContextInterface = null;
 
 	beforeEach(function () {
-		serverCtx = new ModelContext(types, validations, hooks, converter);
+		serverCtx = new ModelContext(hooks, converter);
 
 		callCtx = {
 			hasPermission() {
@@ -407,6 +406,11 @@ describe('@bmoor-modeling::Service', function () {
 			});
 
 			it('should work with a validator', async function () {
+				const myValidator = new Validator();
+				const myStub = stub(myValidator, 'validateSchema').resolves([
+					'fail-whale',
+				]);
+
 				const service = new Service(
 					new Model(serverCtx, {
 						reference: 'junk',
@@ -430,12 +434,9 @@ describe('@bmoor-modeling::Service', function () {
 					{
 						adapter,
 						controller,
+						validator: myValidator,
 					},
 				);
-
-				const myStub = stub(service.model, 'validate').resolves([
-					'fail-whale',
-				]);
 
 				let failed = false;
 				try {
@@ -456,7 +457,7 @@ describe('@bmoor-modeling::Service', function () {
 
 				expect(failed).to.equal(true);
 
-				expect(myStub.getCall(0).args[0]).to.deep.equal({
+				expect(myStub.getCall(0).args[1]).to.deep.equal({
 					f1: 'val-1',
 					f2: 'val-2',
 				});
@@ -654,7 +655,7 @@ describe('@bmoor-modeling::Service', function () {
 							},
 							f2: {
 								type: 'number',
-								use: 'primary',
+								primary: true,
 							},
 						},
 					}),
@@ -734,7 +735,7 @@ describe('@bmoor-modeling::Service', function () {
 								type: 'string',
 							},
 							f2: {
-								use: 'primary',
+								primary: true,
 								type: 'number',
 							},
 						},
@@ -813,7 +814,7 @@ describe('@bmoor-modeling::Service', function () {
 								type: 'string',
 							},
 							f2: {
-								use: 'primary',
+								primary: true,
 								type: 'number',
 							},
 						},
@@ -882,35 +883,49 @@ describe('@bmoor-modeling::Service', function () {
 			});
 
 			it('should work with a validator', async function () {
-				const service = new Service(
-					new Model(serverCtx, {
-						reference: 'junk',
-						structure: {
-							field1: 'f1',
-							field2: 'f2',
-						},
-						storage: {
-							field1: 'f1',
-							field3: 'f2',
-						},
-						info: {
-							f1: {
-								type: 'string',
-							},
-							f2: {
-								type: 'number',
-							},
-						},
-					}),
-					{
-						adapter,
-						controller,
-					},
-				);
-
-				const myStub = stub(service.model, 'validate').resolves([
+				const myValidator = new Validator();
+				const myStub = stub(myValidator, 'validateSchema').resolves([
 					'fail-whale',
 				]);
+
+				const model = new Model(serverCtx, {
+					reference: 'junk',
+					structure: {
+						field1: 'f1',
+						field2: 'f2',
+					},
+					storage: {
+						field1: 'f1',
+						field3: 'f2',
+					},
+					info: {
+						f1: {
+							type: 'string',
+						},
+						f2: {
+							type: 'number',
+						},
+					},
+				});
+
+				// updates are checked against what an update is allowed to be
+				const updateSchema = new Schema({
+					reference: 'junk-update',
+					structure: [
+						new SyntheticField({
+							ref: 'f1',
+							path: 'field1',
+							extends: model.getField('f1'),
+						}),
+					],
+				});
+
+				const service = new Service(model, {
+					adapter,
+					controller,
+					validator: myValidator,
+					updateSchema,
+				});
 
 				let failed = false;
 				try {
@@ -936,10 +951,55 @@ describe('@bmoor-modeling::Service', function () {
 
 				expect(failed).to.equal(true);
 
-				expect(myStub.getCall(0).args[0]).to.deep.equal({
+				expect(myStub.getCall(0).args[0]).to.equal(updateSchema);
+				expect(myStub.getCall(0).args[1]).to.deep.equal({
 					field1: 'val-1',
 					field2: 'val-2',
 				});
+			});
+
+			it('should skip validation without an update schema', async function () {
+				const myValidator = new Validator();
+				const myStub = stub(myValidator, 'validateSchema').resolves([
+					'fail-whale',
+				]);
+
+				const service = new Service(
+					new Model(serverCtx, {
+						reference: 'junk',
+						structure: {
+							field1: 'f1',
+							field2: 'f2',
+						},
+						info: {
+							f1: {
+								primary: true,
+								type: 'string',
+							},
+							f2: {
+								type: 'number',
+							},
+						},
+					}),
+					{
+						adapter,
+						controller,
+						validator: myValidator,
+					},
+				);
+
+				await service.update(callCtx, [
+					{
+						ref: {
+							field1: 123,
+						},
+						delta: {
+							field2: 2,
+						},
+					},
+				]);
+
+				expect(myStub.called).to.equal(false);
 			});
 
 			it('should work with actions', async function () {
@@ -956,7 +1016,7 @@ describe('@bmoor-modeling::Service', function () {
 						},
 						info: {
 							f1: {
-								use: 'primary',
+								primary: true,
 								type: 'string',
 							},
 							f2: {
@@ -1055,7 +1115,7 @@ describe('@bmoor-modeling::Service', function () {
 								type: 'string',
 							},
 							f2: {
-								use: 'primary',
+								primary: true,
 								type: 'number',
 							},
 						},
@@ -1148,7 +1208,7 @@ describe('@bmoor-modeling::Service', function () {
 								type: 'string',
 							},
 							f2: {
-								use: 'primary',
+								primary: true,
 								type: 'number',
 							},
 						},
@@ -1231,7 +1291,7 @@ describe('@bmoor-modeling::Service', function () {
 								type: 'string',
 							},
 							f2: {
-								use: 'primary',
+								primary: true,
 								type: 'number',
 							},
 						},
@@ -1313,7 +1373,7 @@ describe('@bmoor-modeling::Service', function () {
 							},
 							f2: {
 								type: 'number',
-								use: 'primary',
+								primary: true,
 							},
 						},
 					}),
@@ -1397,7 +1457,7 @@ describe('@bmoor-modeling::Service', function () {
 							},
 							f2: {
 								type: 'number',
-								use: 'primary',
+								primary: true,
 							},
 						},
 					}),
@@ -1506,7 +1566,7 @@ describe('@bmoor-modeling::Service', function () {
 								type: 'string',
 							},
 							f2: {
-								use: 'primary',
+								primary: true,
 								type: 'number',
 							},
 						},
@@ -1598,7 +1658,7 @@ describe('@bmoor-modeling::Service', function () {
 								type: 'string',
 							},
 							f2: {
-								use: 'primary',
+								primary: true,
 								type: 'number',
 							},
 						},

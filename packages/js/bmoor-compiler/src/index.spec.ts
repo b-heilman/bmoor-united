@@ -50,5 +50,43 @@ export const results = describe('@bmoor/compiler', function () {
 			const fn = compiler.compile('12+34*(56++78)');
 			expect(fn()).to.equal(4568);
 		});
+
+		it('should work with a single digit at the start', function () {
+			const compiler = new Compiler({
+				tokenizer: [
+					new RegexValuePattern(/\d/, (v) => parseInt(v), 'number'),
+					new RegexOpPattern(/\+/, (a, b) => a + b, '4-number'),
+					new RegexOpPattern(/\*/, (a, b) => a * b, '3-number'),
+				],
+				reducer: [],
+			});
+
+			const res = compiler.compile('1+2+3');
+			expect(res()).to.equal(6);
+
+			const res2 = compiler.compile('2+3*4');
+			expect(res2()).to.equal(14);
+		});
+
+		it('should allow blocks to be compiled more than once', function () {
+			const compiler = new Compiler({
+				tokenizer: [
+					new RegexValuePattern(/\d/, (v) => parseInt(v), 'number'),
+					new RegexOpPattern(/\+/, (a, b) => a + b, '4-number'),
+					new RegexOpPattern(/\*/, (a, b) => a * b, '3-number'),
+					new BlockPattern('(', ')'),
+				],
+				reducer: [],
+			});
+
+			const res = compiler.compile('12+34*(56+78)');
+			expect(res()).to.equal(4568);
+
+			const res2 = compiler.compile('3*(4+1)');
+			expect(res2()).to.equal(15);
+
+			const res3 = compiler.compile('2*((1+2)*(3+4))');
+			expect(res3()).to.equal(42);
+		});
 	});
 });

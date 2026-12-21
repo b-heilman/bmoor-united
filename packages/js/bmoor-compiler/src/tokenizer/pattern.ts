@@ -13,11 +13,12 @@ export abstract class Pattern {
 			let end = null;
 			let pos = state.begin;
 
+			// close can land on 0, so only null means still open
 			do {
 				pos++;
 
 				end = this.close(str, pos, state);
-			} while (!end && pos < str.length);
+			} while (end === null && pos < str.length);
 
 			if (end === null) {
 				end = this.close(str, str.length, state);

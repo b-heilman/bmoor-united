@@ -51,15 +51,20 @@ export class Service<
 		const model = this.getModel();
 		const internal = content.map((datum) => this.onCreate(ctx, datum));
 
-		const validations = (
-			await Promise.all(
-				internal.map((datum) => this.model.validate(datum, 'create')),
-			)
-		).flat();
+		const validator = this.settings.validator;
+		if (validator) {
+			const validations = (
+				await Promise.all(
+					internal.map((datum) =>
+						validator.validateSchema(this.model, datum),
+					),
+				)
+			).flat();
 
-		if (validations.length) {
-			// TODO: How to report all the errors?
-			throw new Error(validations[0]);
+			if (validations.length) {
+				// TODO: How to report all the errors?
+				throw new Error(validations[0]);
+			}
 		}
 
 		const allowed = this.settings.controller
@@ -291,15 +296,21 @@ export class Service<
 			? await this.settings.controller.canUpdate(ctx, incoming, this)
 			: incoming;
 
-		const validations = (
-			await Promise.all(
-				content.map(({delta}) => this.model.validate(delta, 'update')),
-			)
-		).flat();
+		const validator = this.settings.validator;
+		const updateSchema = this.settings.updateSchema;
+		if (validator && updateSchema) {
+			const validations = (
+				await Promise.all(
+					content.map(({delta}) =>
+						validator.validateSchema(updateSchema, delta),
+					),
+				)
+			).flat();
 
-		if (validations.length) {
-			// TODO: How to report all the errors?
-			throw new Error(validations[0]);
+			if (validations.length) {
+				// TODO: How to report all the errors?
+				throw new Error(validations[0]);
+			}
 		}
 
 		const rtn = await Promise.all(

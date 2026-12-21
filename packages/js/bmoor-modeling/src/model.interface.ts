@@ -1,8 +1,8 @@
 import {DynamicObject} from '@bmoor/object';
 import {
+	BaseSchemaSettings,
 	FieldReference,
 	SchemaInterface,
-	SchemaSettings,
 	SchemaStructure,
 } from '@bmoor/schema';
 
@@ -23,7 +23,8 @@ export type HookRegister =
 	| HookAction
 	| Partial<Record<keyof HookInterface, HookFn | HookFn[]>>;
 
-export interface ModelJSON extends SchemaSettings {
+// models are always base schemas, synthetic schemas get built off of them
+export interface ModelJSON extends BaseSchemaSettings {
 	info: Record<FieldReference, ModelFieldInfo>;
 	external?: SchemaStructure;
 	storage?: SchemaStructure;

@@ -1,13 +1,9 @@
-import {
-	EnvironmentContextInterface as OldContextInterface,
-	SchemaReference,
-} from '@bmoor/schema';
+import {DictionaryInterface, SchemaReference} from '@bmoor/schema';
 
-import type {ModelInterface} from '../model.interface.ts';
 import type {ServiceInterface} from '../service.interface.ts';
+import type {ModelingTypingAlias} from '../typing.interface.ts';
 
-export interface EnvironmentContextInterface<
-	ModelT extends ModelInterface = ModelInterface,
-> extends OldContextInterface<ModelT> {
+export interface EnvironmentContextInterface extends DictionaryInterface<ModelingTypingAlias> {
+	addService(service: ServiceInterface);
 	getService(ref: SchemaReference): ServiceInterface;
 }

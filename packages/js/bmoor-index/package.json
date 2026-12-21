@@ -24,8 +24,5 @@
     "test": "mocha --recursive \"./src/**/*.spec.ts\"",
     "publish": "echo \"streaming publishing...\""
   },
-  "keywords": [],
-  "devDependencies": {
-    "@bmoor/timing": "^1.0.0"
-  }
+  "keywords": []
 }

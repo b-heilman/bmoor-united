@@ -1,9 +1,4 @@
-import {
-	FieldType,
-	SchemaContext,
-	TypingInterface,
-	ValidatorInterface,
-} from '@bmoor/schema';
+import {FieldType} from '@bmoor/schema';
 
 import type {
 	ConvertFn,
@@ -11,24 +6,13 @@ import type {
 } from '../converter.interface.ts';
 import type {HookInterface, HookReference} from '../hook.interface.ts';
 import type {HookerInterface} from '../hooker.interface.ts';
-import type {TypingJSON} from '../typing.interface.ts';
 import type {ModelContextInterface} from './context.interface.ts';
 
-export class ModelContext<TypingT extends TypingJSON>
-	extends SchemaContext<TypingT>
-	implements ModelContextInterface<TypingT>
-{
+export class ModelContext implements ModelContextInterface {
 	hooker: HookerInterface;
 	converter: ConveterInterface;
 
-	constructor(
-		types: TypingInterface<TypingT>,
-		validator: ValidatorInterface,
-		hooker: HookerInterface,
-		converter: ConveterInterface,
-	) {
-		super(types, validator);
-
+	constructor(hooker: HookerInterface, converter: ConveterInterface) {
 		this.setHooker(hooker);
 		this.setConverter(converter);
 	}

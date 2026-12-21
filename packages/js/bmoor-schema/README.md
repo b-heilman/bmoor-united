@@ -1,5 +1,128 @@
-Do not use this library, I am still working on publishing patterns
+# @bmoor/schema
 
-https://docs.npmjs.com/creating-and-publishing-scoped-public-packages
+Describe the shape of your data once, then validate it, resolve the relationships
+between schemas, and generate TypeScript and JSON Schema from it.
 
-https://docs.npmjs.com/using-private-packages-in-a-ci-cd-workflow
+## Where it fits
+
+Depends on `@bmoor/path` (each field reads and writes at a path), `@bmoor/object`,
+`@bmoor/string`, `@bmoor/compare` and `@bmoor/error`. `@bmoor/modeling` builds models on
+top of schemas, and `@bmoor/modeling-services` serves them over GraphQL.
+
+The main pieces:
+
+- `Schema`: fields (`info`), where each one lives in the object (`structure`), and
+  `relationships` to other schemas.
+- `Dictionary`: every schema plus the type definitions. It resolves relationships by
+  reference.
+- `Validator`: checks objects against a schema, following mounted relationships.
+- `SyntheticField`: reuses a field from another schema, for example to describe what an
+  update may contain.
+
+## Usage
+
+```ts
+import {Dictionary, FieldNeed, Schema, SyntheticField, generateTypescript, types, validator} from '@bmoor/schema';
+
+const dict = new Dictionary(types);
+
+dict.addSchema(
+	new Schema({
+		reference: 'author',
+		info: {
+			id: {
+				type: 'string',
+				primary: true,
+			},
+			name: {
+				type: 'string',
+				need: FieldNeed.required,
+			},
+		},
+		structure: {
+			id: 'id',
+			name: 'name',
+		},
+	}),
+);
+
+dict.addSchema(
+	new Schema({
+		reference: 'blog-post',
+		info: {
+			id: {
+				type: 'string',
+				primary: true,
+			},
+			title: {
+				type: 'string',
+				need: FieldNeed.required,
+			},
+			authorId: {
+				type: 'string',
+			},
+			author: {
+				type: 'object',
+			},
+		},
+		structure: {
+			id: 'id',
+			title: 'title',
+			authorId: 'authorId',
+			author: 'author',
+		},
+		relationships: [
+			{
+				reference: 'author',
+				type: 'toOne',
+				mount: 'author', // the nested author is stored on this field
+				fields: ['authorId'],
+				other: 'author',
+				otherFields: ['id'],
+			},
+		],
+	}),
+);
+
+validator.setDictionary(dict);
+
+const post = dict.getSchema('blog-post');
+
+// the mounted author gets validated against its own schema
+await validator.validateSchema(post, {
+	id: 'p-1',
+	title: 7,
+	author: {
+		id: 'a-1',
+	},
+});
+// ['is not a string', 'is required']
+
+generateTypescript(dict, post);
+// interface blogPost {
+// 	id: string
+// 	title: string
+// 	authorId: string
+// 	author: author
+// }
+```
+
+A synthetic schema borrows fields, so the same rules apply to a partial object:
+
+```ts
+const update = new Schema({
+	reference: 'blog-post-update',
+	structure: [
+		new SyntheticField({
+			path: 'title',
+			extends: post.getField('title'),
+		}),
+	],
+});
+
+await validator.validateSchema(update, {title: 5}); // ['is not a string']
+```
+
+`generateJsonSchema(dict, schema)` builds a JSON Schema, and `schema.implode` /
+`schema.explode` convert between the nested shape and a flat object keyed by field
+reference.

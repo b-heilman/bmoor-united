@@ -1,18 +1,15 @@
 import {expect} from 'chai';
 
-import {validations} from '@bmoor/schema';
-
 import {converter} from './converter.ts';
 import {Hooker, hooks} from './hooker.ts';
 import {Model} from './model.ts';
 import {ModelContext} from './model/context.ts';
-import {types} from './typing.ts';
 
 describe('@bmoor-modeling::Model', function () {
 	let ctx;
 
 	beforeEach(function () {
-		ctx = new ModelContext(types, validations, hooks, converter);
+		ctx = new ModelContext(hooks, converter);
 	});
 
 	describe('::inflate', function () {

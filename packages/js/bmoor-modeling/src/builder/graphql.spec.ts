@@ -1,6 +1,6 @@
 import {expect} from 'chai';
 
-import {validations} from '@bmoor/schema';
+import {FieldNeed} from '@bmoor/schema';
 
 import {converter} from '../converter.ts';
 import {EnvironmentContext} from '../environment/context.ts';
@@ -13,8 +13,8 @@ import {BuilderGraphql} from './graphql.ts';
 
 describe('@bmoor/schema :: BuilderGraphql', function () {
 	it('should properly generate a json schema', function () {
-		const ctx = new ModelContext(types, validations, hooks, converter);
-		const nexus = new EnvironmentContext();
+		const ctx = new ModelContext(hooks, converter);
+		const nexus = new EnvironmentContext(types);
 
 		nexus.addService(
 			new Service(
@@ -143,19 +143,17 @@ describe('@bmoor/schema :: BuilderGraphql', function () {
 					reference: 's-3',
 					info: {
 						id: {
-							use: 'primary',
+							primary: true,
 							type: 'string',
 						},
 						otherId: {
-							required: true,
+							need: FieldNeed.required,
 							type: 'string',
 						},
 						mount: {
-							use: 'synthetic',
 							type: 'array',
 						},
 						parent: {
-							use: 'synthetic',
 							type: 'object',
 						},
 					},
@@ -181,6 +179,7 @@ describe('@bmoor/schema :: BuilderGraphql', function () {
 						{
 							reference: 'parent',
 							type: 'toOne',
+							mount: 'parent',
 							fields: ['otherId'],
 							other: 's-2',
 							otherFields: ['hello'],
@@ -188,6 +187,7 @@ describe('@bmoor/schema :: BuilderGraphql', function () {
 						{
 							reference: 'mount',
 							type: 'toMany',
+							mount: 'mount',
 							fields: ['id'],
 							other: 's-1',
 							otherFields: ['foo'],
@@ -227,7 +227,7 @@ describe('@bmoor/schema :: BuilderGraphql', function () {
 			),
 		);
 
-		const formatter = new BuilderGraphql(ctx, nexus);
+		const formatter = new BuilderGraphql(nexus);
 
 		formatter.addSchema(nexus.getSchema('s-3'));
 
@@ -251,8 +251,8 @@ describe('@bmoor/schema :: BuilderGraphql', function () {
 	});
 
 	it('should properly generate a complex schema', function () {
-		const ctx = new ModelContext(types, validations, hooks, converter);
-		const nexus = new EnvironmentContext();
+		const ctx = new ModelContext(hooks, converter);
+		const nexus = new EnvironmentContext(types);
 
 		nexus.addService(
 			new Service(
@@ -318,7 +318,7 @@ describe('@bmoor/schema :: BuilderGraphql', function () {
 			),
 		);
 
-		const formatter = new BuilderGraphql(ctx, nexus);
+		const formatter = new BuilderGraphql(nexus);
 
 		formatter.addSchema(nexus.getSchema('s-1'));
 
