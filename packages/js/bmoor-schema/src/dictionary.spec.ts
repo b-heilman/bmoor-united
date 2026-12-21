@@ -3,6 +3,8 @@ import {expect} from 'chai';
 import {Dictionary} from './dictionary.ts';
 import {FieldNeed} from './field.interface.ts';
 import {Schema} from './schema.ts';
+import {SyntheticComputedField} from './synthetic/computed.ts';
+import {SyntheticField} from './synthetic/field.ts';
 import type {TypingAlias} from './typing.interface.ts';
 import {types} from './typing.ts';
 
@@ -279,6 +281,150 @@ describe('@bmoor/schema :: Knowledge', function () {
 						field: 'nope',
 					}),
 				);
+				// eslint-disable-next-line
+			} catch (ex) {
+				failed = true;
+			}
+
+			expect(failed).to.equal(true);
+		});
+	});
+
+	describe('::load', function () {
+		let source: Dictionary<TypingAlias>;
+
+		beforeEach(function () {
+			const user = new Schema({
+				reference: 'user',
+				info: {
+					id: {
+						type: 'string',
+						primary: true,
+					},
+					first: {
+						type: 'string',
+						need: FieldNeed.required,
+					},
+					last: {
+						type: 'string',
+					},
+				},
+				structure: [
+					{
+						path: 'id',
+						ref: 'id',
+					},
+					{
+						path: 'first',
+						ref: 'first',
+					},
+					{
+						path: 'last',
+						ref: 'last',
+					},
+				],
+			});
+
+			const first = new SyntheticField({
+				ref: 'first',
+				path: 'name.first',
+				extends: user.getField('first'),
+			});
+			const last = new SyntheticField({
+				ref: 'last',
+				path: 'name.last',
+				extends: user.getField('last'),
+			});
+
+			source = new Dictionary<TypingAlias>(types);
+			source.addMethod('join', (a, sep, b) => a + sep + b);
+			source.addSchema(user);
+			source.addSchema(
+				new Schema({
+					reference: 'user-view',
+					structure: [
+						new SyntheticField({
+							ref: 'userId',
+							path: 'id',
+							extends: user.getField('id'),
+						}),
+						first,
+						last,
+						new SyntheticComputedField({
+							ref: 'sort',
+							path: 'sort',
+							info: {
+								type: 'string',
+							},
+							arguments: [last, ', ', first],
+							method: 'join',
+						}),
+					],
+				}),
+			);
+		});
+
+		it('should load what toJSON wrote out', function () {
+			const json = source.toJSON();
+			const res = new Dictionary<TypingAlias>(types);
+
+			res.addMethod('join', (a, sep, b) => a + sep + b);
+			res.load(json);
+
+			expect(res.toJSON()).to.deep.equal(json);
+		});
+
+		it('should point synthetic fields back at the loaded schemas', function () {
+			const res = new Dictionary<TypingAlias>(types);
+
+			res.addMethod('join', (a, sep, b) => a + sep + b);
+			res.load(source.toJSON());
+
+			const view = res.getSchema('user-view');
+
+			expect(view.getField('first').getInfo().need).to.equal(
+				FieldNeed.required,
+			);
+			expect(
+				view.getPrimaryFields().map((field) => field.getReference()),
+			).to.deep.equal(['userId']);
+			expect(
+				view.implode({
+					id: 'u-1',
+					name: {
+						first: 'Ann',
+						last: 'Lee',
+					},
+				}),
+			).to.deep.equal({
+				userId: 'u-1',
+				first: 'Ann',
+				last: 'Lee',
+				sort: 'Lee, Ann',
+			});
+		});
+
+		it('should throw when a source schema is not loaded yet', function () {
+			const json = source.toJSON();
+			const res = new Dictionary<TypingAlias>(types);
+
+			let failed = false;
+			try {
+				res.loadSchema(json.schemas[1]);
+				// eslint-disable-next-line
+			} catch (ex) {
+				failed = true;
+			}
+
+			expect(failed).to.equal(true);
+		});
+
+		it('should throw when a method is not added yet', function () {
+			const res = new Dictionary<TypingAlias>(types);
+
+			let failed = false;
+			try {
+				res.load(source.toJSON());
 				// eslint-disable-next-line
 			} catch (ex) {
 				failed = true;

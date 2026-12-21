@@ -25,6 +25,8 @@ export interface DictionaryInterface<T extends TypingAlias = TypingAlias> {
 	addMethod(ref: MethodReference, fn: DictionaryMethod);
 	getMethod(ref: MethodReference): DictionaryMethod;
 	getTruth(field: FieldInterface): FieldInterface;
+	loadSchema(json: SchemaJSON): SchemaInterface;
+	load(json: DictionaryJSON);
 	getRelationship(
 		schema: SchemaReference,
 		ref: RelationshipReference,

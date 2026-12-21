@@ -19,6 +19,9 @@ Match the existing code, not general TypeScript habits.
 - Loops are `for (const x of ...)`, or `for (let i = 0, c = arr.length; i < c; i++)` when
   the index matters. `.map`, `.filter`, `.reduce((agg, v) => ...)` are fine. Don't use
   `.find`; loop and return instead.
+- Order functions and class methods by call order, never alphabetically: define a
+  function before anything that calls it, so code lower in a file only calls code
+  above it. The constructor stays first in a class.
 
 ### Values and types
 - Defaults with `||` (`root || new Node()`). Don't use `??` or `??=`.
