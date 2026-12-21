@@ -44,6 +44,196 @@ export class Service<
 		this.settings = settings;
 	}
 
+	getSelectActionTypes(): Record<
+		ServiceSelectActionType,
+		TypingReference
+	> {
+		return Object.entries(this.settings.actions || {}).reduce(
+			(agg, [actionName, actionInfo]) => {
+				agg[actionName] = actionInfo.type;
+
+				return agg;
+			},
+			{},
+		);
+	}
+
+	getModel(): ModelInterface<InternalT, ExternalT, StorageT> {
+		return this.model;
+	}
+
+	onCreate(
+		ctx: ServiceContextInterface,
+		obj: InternalT['structure'],
+	): InternalT['structure'] {
+		this.model.onCreate(obj);
+
+		if (this.hooks.onCreate) {
+			this.hooks.onCreate(ctx, obj);
+		}
+
+		return obj;
+	}
+
+	onRead(
+		ctx: ServiceContextInterface,
+		obj: InternalT['structure'],
+	): InternalT['structure'] {
+		this.model.onRead(obj);
+
+		if (this.hooks.onRead) {
+			this.hooks.onRead(ctx, obj);
+		}
+
+		return obj;
+	}
+
+	async read(
+		ctx: ServiceContextInterface,
+		ids: ExternalT['reference'][],
+	): Promise<ExternalT['structure'][]> {
+		const model = this.getModel();
+		const fields = model.getPrimaryFields();
+		const res = await this.settings.adapter.read(ctx, {
+			select: {
+				models: [getStorageModel(model)],
+			},
+			where: {
+				conditions: fields.map((field) => ({
+					series: model.getReference(),
+					path: field.getStoragePath(),
+					operator: 'eq',
+					value: ids.map((datum) => field.read(datum)),
+				})),
+			},
+		});
+
+		const rtn = res.map((datum) =>
+			this.onRead(ctx, this.model.fromDeflated(datum)),
+		);
+
+		if (this.settings.controller) {
+			return this.settings.controller.canRead(ctx, rtn, this);
+		} else {
+			return rtn;
+		}
+	}
+
+	async delete(
+		ctx: ServiceContextInterface,
+		ids: InternalT['reference'][],
+	): Promise<InternalT['structure'][]> {
+		const model = this.getModel();
+		const fields = model.getPrimaryFields();
+		const filtered = this.settings.controller
+			? await this.settings.controller.canDelete(ctx, ids, this)
+			: ids;
+		const datums = await this.read(ctx, filtered);
+
+		const count = await this.settings.adapter.delete(
+			ctx,
+			{
+				model: getStorageModel(model),
+				where: {
+					conditions: fields.map((field) => ({
+						series: model.getReference(),
+						path: field.getStoragePath(),
+						operator: 'eq',
+						value: ids.map((datum) => field.read(datum)),
+					})),
+				},
+			},
+			// filtered.map((ref) => this.deflate(ctx, ref)),
+		);
+
+		if (count !== datums.length) {
+			// TODO: do i care?
+		}
+
+		return datums;
+	}
+
+	onUpdate(
+		ctx: ServiceContextInterface,
+		obj: InternalT['structure'],
+	): InternalT['structure'] {
+		this.model.onUpdate(obj);
+
+		if (this.hooks.onUpdate) {
+			this.hooks.onUpdate(ctx, obj);
+		}
+
+		return obj;
+	}
+
+	onInflate(
+		ctx: ServiceContextInterface,
+		obj: InternalT['structure'],
+	): InternalT['structure'] {
+		this.model.onInflate(obj);
+
+		if (this.hooks.onInflate) {
+			this.hooks.onInflate(ctx, obj);
+		}
+
+		return obj;
+	}
+
+	inflate(
+		ctx: ServiceContextInterface,
+		obj: InternalT['structure'],
+	): ExternalT['structure'] {
+		this.onInflate(ctx, obj);
+
+		return this.model.inflate(obj);
+	}
+
+	async externalRead(
+		ctx: ServiceContextInterface,
+		ids: ExternalT['reference'][],
+	): Promise<ExternalT['structure'][]> {
+		return (
+			await this.read(
+				ctx,
+				ids.map((datum) => this.model.fromInflated(datum)),
+			)
+		).map((datum) => this.inflate(ctx, datum));
+	}
+
+	async externalDelete(
+		ctx: ServiceContextInterface,
+		ids: ExternalT['reference'][],
+	): Promise<ExternalT['structure'][]> {
+		return (
+			await this.delete(
+				ctx,
+				ids.map((datum) => this.model.fromInflated(datum)),
+			)
+		).map((datum) => this.inflate(ctx, datum));
+	}
+
+	onDeflate(
+		ctx: ServiceContextInterface,
+		obj: InternalT['structure'],
+	): InternalT['structure'] {
+		this.model.onDeflate(obj);
+
+		if (this.hooks.onDeflate) {
+			this.hooks.onDeflate(ctx, obj);
+		}
+
+		return obj;
+	}
+
+	deflate(
+		ctx: ServiceContextInterface,
+		obj: InternalT['structure'],
+	): StorageT['structure'] {
+		this.onDeflate(ctx, obj);
+
+		return this.model.deflate(obj);
+	}
+
 	async create(
 		ctx: ServiceContextInterface,
 		content: ExternalT['structure'][],
@@ -94,49 +284,6 @@ export class Service<
 		const rtn = await this.create(ctx, internal);
 
 		return rtn.map((datum) => this.inflate(ctx, datum));
-	}
-
-	async read(
-		ctx: ServiceContextInterface,
-		ids: ExternalT['reference'][],
-	): Promise<ExternalT['structure'][]> {
-		const model = this.getModel();
-		const fields = model.getPrimaryFields();
-		const res = await this.settings.adapter.read(ctx, {
-			select: {
-				models: [getStorageModel(model)],
-			},
-			where: {
-				conditions: fields.map((field) => ({
-					series: model.getReference(),
-					path: field.getStoragePath(),
-					operator: 'eq',
-					value: ids.map((datum) => field.read(datum)),
-				})),
-			},
-		});
-
-		const rtn = res.map((datum) =>
-			this.onRead(ctx, this.model.fromDeflated(datum)),
-		);
-
-		if (this.settings.controller) {
-			return this.settings.controller.canRead(ctx, rtn, this);
-		} else {
-			return rtn;
-		}
-	}
-
-	async externalRead(
-		ctx: ServiceContextInterface,
-		ids: ExternalT['reference'][],
-	): Promise<ExternalT['structure'][]> {
-		return (
-			await this.read(
-				ctx,
-				ids.map((datum) => this.model.fromInflated(datum)),
-			)
-		).map((datum) => this.inflate(ctx, datum));
 	}
 
 	// TODO: finish
@@ -222,20 +369,6 @@ export class Service<
 
 		return (await this.select(ctx, query)).map((datum) =>
 			this.inflate(ctx, datum),
-		);
-	}
-
-	getSelectActionTypes(): Record<
-		ServiceSelectActionType,
-		TypingReference
-	> {
-		return Object.entries(this.settings.actions || {}).reduce(
-			(agg, [actionName, actionInfo]) => {
-				agg[actionName] = actionInfo.type;
-
-				return agg;
-			},
-			{},
 		);
 	}
 
@@ -346,138 +479,5 @@ export class Service<
 				})),
 			)
 		).map((datum) => this.inflate(ctx, datum));
-	}
-
-	async delete(
-		ctx: ServiceContextInterface,
-		ids: InternalT['reference'][],
-	): Promise<InternalT['structure'][]> {
-		const model = this.getModel();
-		const fields = model.getPrimaryFields();
-		const filtered = this.settings.controller
-			? await this.settings.controller.canDelete(ctx, ids, this)
-			: ids;
-		const datums = await this.read(ctx, filtered);
-
-		const count = await this.settings.adapter.delete(
-			ctx,
-			{
-				model: getStorageModel(model),
-				where: {
-					conditions: fields.map((field) => ({
-						series: model.getReference(),
-						path: field.getStoragePath(),
-						operator: 'eq',
-						value: ids.map((datum) => field.read(datum)),
-					})),
-				},
-			},
-			// filtered.map((ref) => this.deflate(ctx, ref)),
-		);
-
-		if (count !== datums.length) {
-			// TODO: do i care?
-		}
-
-		return datums;
-	}
-
-	async externalDelete(
-		ctx: ServiceContextInterface,
-		ids: ExternalT['reference'][],
-	): Promise<ExternalT['structure'][]> {
-		return (
-			await this.delete(
-				ctx,
-				ids.map((datum) => this.model.fromInflated(datum)),
-			)
-		).map((datum) => this.inflate(ctx, datum));
-	}
-
-	getModel(): ModelInterface<InternalT, ExternalT, StorageT> {
-		return this.model;
-	}
-
-	onCreate(
-		ctx: ServiceContextInterface,
-		obj: InternalT['structure'],
-	): InternalT['structure'] {
-		this.model.onCreate(obj);
-
-		if (this.hooks.onCreate) {
-			this.hooks.onCreate(ctx, obj);
-		}
-
-		return obj;
-	}
-
-	onRead(
-		ctx: ServiceContextInterface,
-		obj: InternalT['structure'],
-	): InternalT['structure'] {
-		this.model.onRead(obj);
-
-		if (this.hooks.onRead) {
-			this.hooks.onRead(ctx, obj);
-		}
-
-		return obj;
-	}
-
-	onUpdate(
-		ctx: ServiceContextInterface,
-		obj: InternalT['structure'],
-	): InternalT['structure'] {
-		this.model.onUpdate(obj);
-
-		if (this.hooks.onUpdate) {
-			this.hooks.onUpdate(ctx, obj);
-		}
-
-		return obj;
-	}
-
-	onInflate(
-		ctx: ServiceContextInterface,
-		obj: InternalT['structure'],
-	): InternalT['structure'] {
-		this.model.onInflate(obj);
-
-		if (this.hooks.onInflate) {
-			this.hooks.onInflate(ctx, obj);
-		}
-
-		return obj;
-	}
-
-	inflate(
-		ctx: ServiceContextInterface,
-		obj: InternalT['structure'],
-	): ExternalT['structure'] {
-		this.onInflate(ctx, obj);
-
-		return this.model.inflate(obj);
-	}
-
-	onDeflate(
-		ctx: ServiceContextInterface,
-		obj: InternalT['structure'],
-	): InternalT['structure'] {
-		this.model.onDeflate(obj);
-
-		if (this.hooks.onDeflate) {
-			this.hooks.onDeflate(ctx, obj);
-		}
-
-		return obj;
-	}
-
-	deflate(
-		ctx: ServiceContextInterface,
-		obj: InternalT['structure'],
-	): StorageT['structure'] {
-		this.onDeflate(ctx, obj);
-
-		return this.model.deflate(obj);
 	}
 }

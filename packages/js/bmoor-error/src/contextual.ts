@@ -69,6 +69,12 @@ export class ContextualError extends Error {
 	}
 }
 
+export function wrapError(ex: Error | ContextualError): ContextualError {
+	return ex instanceof ContextualError
+		? ex
+		: new ContextualError(<Error>ex);
+}
+
 export function extendError(
 	ex: Error | ContextualError,
 	settings: ErrorContext,
@@ -81,12 +87,6 @@ export function assignError(
 	settings: InvocationContext,
 ): ContextualError {
 	return wrapError(ex).setInvocation(settings);
-}
-
-export function wrapError(ex: Error | ContextualError): ContextualError {
-	return ex instanceof ContextualError
-		? ex
-		: new ContextualError(<Error>ex);
 }
 
 export function create(

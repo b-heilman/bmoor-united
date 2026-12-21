@@ -81,6 +81,28 @@ export class Context implements ContextSecurityInterface {
 		}
 	}
 
+	setErrorInvocation(invocation: InvocationContext) {
+		if (!this.error) {
+			this.error = new ContextualError(new Error('invocated stub error'));
+			this.errorIsStub = true;
+		}
+
+		this.error.setInvocation(invocation);
+
+		return this;
+	}
+
+	addErrorContext(settings: ErrorContext) {
+		if (!this.error) {
+			this.error = new ContextualError(new Error('context stub error'));
+			this.errorIsStub = true;
+		}
+
+		this.error.addContext(settings);
+
+		return this;
+	}
+
 	setError(error: Error | ContextualError, settings?: ErrorContext) {
 		if (!this.error) {
 			this.error = wrapError(error);
@@ -102,28 +124,6 @@ export class Context implements ContextSecurityInterface {
 		if (settings) {
 			this.addErrorContext(settings);
 		}
-
-		return this;
-	}
-
-	setErrorInvocation(invocation: InvocationContext) {
-		if (!this.error) {
-			this.error = new ContextualError(new Error('invocated stub error'));
-			this.errorIsStub = true;
-		}
-
-		this.error.setInvocation(invocation);
-
-		return this;
-	}
-
-	addErrorContext(settings: ErrorContext) {
-		if (!this.error) {
-			this.error = new ContextualError(new Error('context stub error'));
-			this.errorIsStub = true;
-		}
-
-		this.error.addContext(settings);
 
 		return this;
 	}

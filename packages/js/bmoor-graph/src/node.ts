@@ -354,6 +354,13 @@ export class Node implements NodeInterface {
 		return this;
 	}
 
+	// allow access to just current values
+	setWeight(mount: string, value: FeatureValue) {
+		this.features.set(mount, value);
+
+		return this;
+	}
+
 	async setValue(
 		mount: string,
 		selector: NodeValueSelector,
@@ -368,6 +375,10 @@ export class Node implements NodeInterface {
 		}
 
 		return true;
+	}
+
+	getWeight(mount: string): FeatureValue {
+		return this.features.get(mount);
 	}
 
 	// allows access to either current node or event features
@@ -395,6 +406,14 @@ export class Node implements NodeInterface {
 		}
 	}
 
+	hasWeight(mount: string = null): boolean {
+		if (this.features) {
+			return this.features.has(mount);
+		}
+
+		return false;
+	}
+
 	// allows access to either current node or event features
 	hasValue(mount: string, selector: NodeValueSelector): boolean {
 		if (selector === NodeValueSelector.node) {
@@ -405,25 +424,6 @@ export class Node implements NodeInterface {
 				false,
 			);
 		}
-	}
-
-	// allow access to just current values
-	setWeight(mount: string, value: FeatureValue) {
-		this.features.set(mount, value);
-
-		return this;
-	}
-
-	getWeight(mount: string): FeatureValue {
-		return this.features.get(mount);
-	}
-
-	hasWeight(mount: string = null): boolean {
-		if (this.features) {
-			return this.features.has(mount);
-		}
-
-		return false;
 	}
 
 	/*

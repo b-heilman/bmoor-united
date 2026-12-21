@@ -26,17 +26,6 @@ export class BuilderGraphql {
 		return this.env.getTyping().getType(type).alias.graphql;
 	}
 
-	addSchema(schema: SchemaInterface) {
-		this.schema = schema;
-		for (const field of schema.getFields()) {
-			this.addField(field);
-		}
-
-		for (const relationship of schema.getRelationships()) {
-			this.addRelationship(schema, relationship);
-		}
-	}
-
 	addField(field: FieldInterface) {
 		const info = field.getInfo();
 
@@ -94,6 +83,17 @@ export class BuilderGraphql {
 					')',
 				result,
 			);
+		}
+	}
+
+	addSchema(schema: SchemaInterface) {
+		this.schema = schema;
+		for (const field of schema.getFields()) {
+			this.addField(field);
+		}
+
+		for (const relationship of schema.getRelationships()) {
+			this.addRelationship(schema, relationship);
 		}
 	}
 

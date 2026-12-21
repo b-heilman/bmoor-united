@@ -93,23 +93,6 @@ export class Schema implements SchemaInterface {
 		return this.settings.reference;
 	}
 
-	getPrimaryFields(): FieldInterface[] {
-		return this.getFields().filter((field) => {
-			const info = field.getInfo();
-			if ('primary' in info) {
-				return info.primary;
-			} else {
-				return false;
-			}
-		});
-	}
-
-	getMountFields(): FieldInterface[] {
-		return this.getFields().filter(
-			(field) => this.getMountRelationship(field.getReference()) !== null,
-		);
-	}
-
 	getRelationships(): RelationshipJSON[] {
 		if ('relationships' in this.settings && this.settings.relationships) {
 			return this.settings.relationships;
@@ -141,6 +124,23 @@ export class Schema implements SchemaInterface {
 
 	getFields(): FieldInterface[] {
 		return Object.values(this.fields);
+	}
+
+	getPrimaryFields(): FieldInterface[] {
+		return this.getFields().filter((field) => {
+			const info = field.getInfo();
+			if ('primary' in info) {
+				return info.primary;
+			} else {
+				return false;
+			}
+		});
+	}
+
+	getMountFields(): FieldInterface[] {
+		return this.getFields().filter(
+			(field) => this.getMountRelationship(field.getReference()) !== null,
+		);
 	}
 
 	getField(ref: FieldReference): FieldInterface {

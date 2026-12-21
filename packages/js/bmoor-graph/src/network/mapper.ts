@@ -10,23 +10,6 @@ export class Mapper {
 		this.hubs = {};
 	}
 
-	addModel(model) {
-		const fields = model.incomingSettings.fields;
-
-		for (const property in fields) {
-			const field = fields[property];
-
-			if (field.link) {
-				this.addLink(
-					model.name,
-					property,
-					field.link.name,
-					field.link.field,
-				);
-			}
-		}
-	}
-
 	addLink(fromTable, fromPath, toTable, toPath) {
 		const from =
 			this.hubs[fromTable] || (this.hubs[fromTable] = new Hub(fromTable));
@@ -53,6 +36,23 @@ export class Mapper {
 				direction: 'incoming',
 			},
 		});
+	}
+
+	addModel(model) {
+		const fields = model.incomingSettings.fields;
+
+		for (const property in fields) {
+			const field = fields[property];
+
+			if (field.link) {
+				this.addLink(
+					model.name,
+					property,
+					field.link.name,
+					field.link.field,
+				);
+			}
+		}
 	}
 
 	getHub(name): Hub {

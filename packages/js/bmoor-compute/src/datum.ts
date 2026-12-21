@@ -24,6 +24,24 @@ export class Datum<
 		this.build(settings);
 	}
 
+	equals(other: Datum) {
+		return this === other;
+	}
+
+	addChild(child: Datum) {
+		this.children.set(child.ref, child);
+
+		child.parent = this;
+	}
+
+	createChild(name, settings) {
+		const child = new Datum(name, settings);
+
+		this.addChild(child);
+
+		return child;
+	}
+
 	build(settings: DatumSettings) {
 		for (const key in settings.features) {
 			this.features.set(key, settings.features[key]);
@@ -37,24 +55,6 @@ export class Datum<
 				this.createChild(childRef, settings.children[childRef]);
 			}
 		}
-	}
-
-	createChild(name, settings) {
-		const child = new Datum(name, settings);
-
-		this.addChild(child);
-
-		return child;
-	}
-
-	equals(other: Datum) {
-		return this === other;
-	}
-
-	addChild(child: Datum) {
-		this.children.set(child.ref, child);
-
-		child.parent = this;
 	}
 
 	matches(metadata: Record<string, string>) {

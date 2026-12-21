@@ -6,6 +6,10 @@ export abstract class Pattern {
 	abstract close(string, number, TokenizerState): number;
 	abstract toToken(string, TokenizerState): Token;
 
+	getReference() {
+		return this.constructor.name;
+	}
+
 	match(str: string, pos: number): Token {
 		const state = this.open(str, pos);
 
@@ -37,9 +41,5 @@ export abstract class Pattern {
 		} else {
 			return null;
 		}
-	}
-
-	getReference() {
-		return this.constructor.name;
 	}
 }
