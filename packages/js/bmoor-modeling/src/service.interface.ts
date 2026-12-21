@@ -16,7 +16,6 @@ import type {
 } from './service/adapter.interface.ts';
 import type {ServiceContextInterface} from './service/context.interface.ts';
 import type {ServiceControllerInterface} from './service/controller.interface.ts';
-import type {ServiceSearchType} from './service/search.interface.ts';
 import type {
 	ServiceSelectActionType,
 	ServiceSelectSettings,
@@ -27,13 +26,13 @@ export type ReferenceType = DynamicObject;
 
 export interface ServiceInternalGenerics extends ModelInternalGenerics {
 	reference?: DynamicObject;
-	search?: ServiceSearchType;
+	select?: ServiceSelectType;
 }
 
 export interface ServiceExternalGenerics extends ModelExternalGenerics {
 	reference?: DynamicObject;
 	delta?: DynamicObject;
-	search?: ServiceSearchType;
+	select?: ServiceSelectType;
 }
 
 // eslint-disable-next-line
@@ -98,27 +97,19 @@ export interface ServiceInterface<
 	): Promise<ExternalT['structure'][]>;
 	read(
 		ctx: ServiceContextInterface,
-		ids: InternalT['reference'][],
+		ids: InternalT['reference'] | InternalT['reference'][],
 	): Promise<InternalT['structure'][]>;
 	externalRead(
 		ctx: ServiceContextInterface,
-		ids: ExternalT['reference'][],
+		ids: ExternalT['reference'] | ExternalT['reference'][],
 	): Promise<ExternalT['structure'][]>;
 	select(
 		ctx: ServiceContextInterface,
-		selector: ServiceSelectType,
+		query: InternalT['select'],
 	): Promise<InternalT['structure'][]>;
 	externalSelect(
 		ctx: ServiceContextInterface,
-		selector: ServiceSelectType,
-	): Promise<ExternalT['structure'][]>;
-	search(
-		ctx: ServiceContextInterface,
-		search: InternalT['search'],
-	): Promise<InternalT['structure'][]>;
-	externalSearch(
-		ctx: ServiceContextInterface,
-		search: ExternalT['search'],
+		query: ExternalT['select'],
 	): Promise<ExternalT['structure'][]>;
 	update(
 		ctx: ServiceContextInterface,

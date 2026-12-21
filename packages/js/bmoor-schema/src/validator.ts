@@ -4,6 +4,7 @@ import {DictionaryInterface} from './dictionary.interface.ts';
 import {FieldInterface, FieldNeed} from './field.interface.ts';
 import {SchemaInterface} from './schema.interface.ts';
 import type {
+	SchemaValidationError,
 	ValidationError,
 	ValidationFn,
 	ValidationReference,
@@ -100,46 +101,74 @@ export class Validator implements ValidatorInterface {
 		}
 	}
 
+	// prefix is the path of the mount this schema sits under, so nested errors name the full path
+	async validateNested(
+		schema: SchemaInterface,
+		obj: DynamicObject,
+		prefix: string,
+	): Promise<SchemaValidationError[]> {
+		const results = await Promise.all(
+			schema
+				.getFields()
+				.map(async (field): Promise<SchemaValidationError[]> => {
+					const error = await this.validateField(obj, field);
+					const relationship = schema.getMountRelationship(
+						field.getReference(),
+					);
+
+					let path = field.getPath();
+					if (prefix) {
+						path = prefix + '.' + path;
+					}
+
+					let rtn = [];
+					if (error) {
+						rtn = [
+							{
+								field: path,
+								error,
+							},
+						];
+					} else if (relationship) {
+						const mounted = field.read(obj);
+
+						// a mount with no data already got checked against need above
+						if (mounted !== null && mounted !== undefined) {
+							const other = this.env.getSchema(relationship.other);
+
+							if (relationship.type === 'toOne') {
+								rtn = await this.validateNested(other, mounted, path);
+							} else if (!Array.isArray(mounted)) {
+								rtn = [
+									{
+										field: path,
+										error: 'toMany implies array, but none received',
+									},
+								];
+							} else {
+								const nested = await Promise.all(
+									mounted.map((item, i) =>
+										this.validateNested(other, item, path + '[' + i + ']'),
+									),
+								);
+
+								rtn = nested.flat();
+							}
+						}
+					}
+
+					return rtn;
+				}),
+		);
+
+		return results.flat();
+	}
+
 	async validateSchema(
 		schema: SchemaInterface,
 		obj: DynamicObject,
-	): Promise<ValidationError[]> {
-		const results = await Promise.all(
-			schema.getFields().map(async (field): Promise<ValidationError[]> => {
-				const error = await this.validateField(obj, field);
-				const relationship = schema.getMountRelationship(
-					field.getReference(),
-				);
-
-				let rtn = [];
-				if (error) {
-					rtn = [error];
-				} else if (relationship) {
-					const mounted = field.read(obj);
-
-					// a mount with no data already got checked against need above
-					if (mounted !== null && mounted !== undefined) {
-						const other = this.env.getSchema(relationship.other);
-
-						if (relationship.type === 'toOne') {
-							rtn = await this.validateSchema(other, mounted);
-						} else if (!Array.isArray(mounted)) {
-							rtn = ['toMany implies array, but none received'];
-						} else {
-							const nested = await Promise.all(
-								mounted.map((item) => this.validateSchema(other, item)),
-							);
-
-							rtn = nested.flat();
-						}
-					}
-				}
-
-				return rtn;
-			}),
-		);
-
-		return results.flat().filter((error) => error);
+	): Promise<SchemaValidationError[]> {
+		return this.validateNested(schema, obj, '');
 	}
 }
 

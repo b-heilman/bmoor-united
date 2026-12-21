@@ -1,4 +1,9 @@
-import {TypingReference} from '@bmoor/schema';
+import {create} from '@bmoor/error';
+import type {
+	SchemaInterface,
+	TypingReference,
+	ValidatorInterface,
+} from '@bmoor/schema';
 
 import type {ModelInterface} from './model.interface.ts';
 import type {
@@ -11,18 +16,35 @@ import type {
 	ServiceUpdateDelta,
 } from './service.interface.ts';
 import type {ServiceContextInterface} from './service/context.interface.ts';
-import type {
-	ServiceSelectActionType,
-	ServiceSelectType,
-} from './service/select.interface.ts';
+import type {ServiceSelectActionType} from './service/select.interface.ts';
+import {
+	buildRead,
+	fromExternalSelect,
+	getStorageModel,
+	idWhere,
+} from './service/select.ts';
 
-function getStorageModel(model: ModelInterface) {
-	return {
-		name: model.getReference(),
-		fields: model.getFields().map((field) => ({
-			path: field.getStoragePath(),
-		})),
-	};
+// checks every item and throws once with all of the errors, each naming its field
+async function validateAll(
+	validator: ValidatorInterface,
+	schema: SchemaInterface,
+	content: object[],
+): Promise<void> {
+	const results = await Promise.all(
+		content.map((datum) => validator.validateSchema(schema, datum)),
+	);
+	const errors = results.flat();
+
+	if (errors.length) {
+		throw create('validation failed', {
+			code: 'BM_MODELING_VALIDATION',
+			status: 400,
+			context: {
+				schema: schema.getReference(),
+				errors,
+			},
+		});
+	}
 }
 
 export class Service<
@@ -90,33 +112,37 @@ export class Service<
 
 	async read(
 		ctx: ServiceContextInterface,
-		ids: ExternalT['reference'][],
-	): Promise<ExternalT['structure'][]> {
+		ids: InternalT['reference'] | InternalT['reference'][],
+	): Promise<InternalT['structure'][]> {
 		const model = this.getModel();
-		const fields = model.getPrimaryFields();
-		const res = await this.settings.adapter.read(ctx, {
-			select: {
-				models: [getStorageModel(model)],
-			},
-			where: {
-				conditions: fields.map((field) => ({
-					series: model.getReference(),
-					path: field.getStoragePath(),
-					operator: 'eq',
-					value: ids.map((datum) => field.read(datum)),
-				})),
-			},
-		});
 
-		const rtn = res.map((datum) =>
-			this.onRead(ctx, this.model.fromDeflated(datum)),
-		);
-
-		if (this.settings.controller) {
-			return this.settings.controller.canRead(ctx, rtn, this);
+		let list = null;
+		if (Array.isArray(ids)) {
+			list = ids;
 		} else {
-			return rtn;
+			list = [ids];
 		}
+
+		let rtn = [];
+		// an empty in isn't valid for most storage, and there's nothing to find anyway
+		if (list.length) {
+			const res = await this.settings.adapter.read(ctx, {
+				select: {
+					models: [getStorageModel(model)],
+				},
+				where: idWhere(model, list),
+			});
+
+			rtn = res.map((datum) =>
+				this.onRead(ctx, this.model.fromDeflated(datum)),
+			);
+
+			if (this.settings.controller) {
+				rtn = await this.settings.controller.canRead(ctx, rtn, this);
+			}
+		}
+
+		return rtn;
 	}
 
 	async delete(
@@ -124,7 +150,6 @@ export class Service<
 		ids: InternalT['reference'][],
 	): Promise<InternalT['structure'][]> {
 		const model = this.getModel();
-		const fields = model.getPrimaryFields();
 		const filtered = this.settings.controller
 			? await this.settings.controller.canDelete(ctx, ids, this)
 			: ids;
@@ -134,14 +159,8 @@ export class Service<
 			ctx,
 			{
 				model: getStorageModel(model),
-				where: {
-					conditions: fields.map((field) => ({
-						series: model.getReference(),
-						path: field.getStoragePath(),
-						operator: 'eq',
-						value: ids.map((datum) => field.read(datum)),
-					})),
-				},
+				// only what the controller allowed gets deleted
+				where: idWhere(model, filtered),
 			},
 			// filtered.map((ref) => this.deflate(ctx, ref)),
 		);
@@ -190,12 +209,19 @@ export class Service<
 
 	async externalRead(
 		ctx: ServiceContextInterface,
-		ids: ExternalT['reference'][],
+		ids: ExternalT['reference'] | ExternalT['reference'][],
 	): Promise<ExternalT['structure'][]> {
+		let list = null;
+		if (Array.isArray(ids)) {
+			list = ids;
+		} else {
+			list = [ids];
+		}
+
 		return (
 			await this.read(
 				ctx,
-				ids.map((datum) => this.model.fromInflated(datum)),
+				list.map((datum) => this.model.fromInflated(datum)),
 			)
 		).map((datum) => this.inflate(ctx, datum));
 	}
@@ -243,18 +269,7 @@ export class Service<
 
 		const validator = this.settings.validator;
 		if (validator) {
-			const validations = (
-				await Promise.all(
-					internal.map((datum) =>
-						validator.validateSchema(this.model, datum),
-					),
-				)
-			).flat();
-
-			if (validations.length) {
-				// TODO: How to report all the errors?
-				throw new Error(validations[0]);
-			}
+			await validateAll(validator, this.model, internal);
 		}
 
 		const allowed = this.settings.controller
@@ -291,126 +306,64 @@ export class Service<
 	// you pass in how you are joining, and any filters to run
 	async select(
 		ctx: ServiceContextInterface,
-		selector: ServiceSelectType,
+		query: InternalT['select'],
 	): Promise<InternalT['structure'][]> {
 		const model = this.getModel();
-		const actions = this.settings.actions
-			? Object.entries(selector.actions).reduce((agg, [type, cmd]) => {
-					const info = this.settings.actions[type];
 
-					if (
-						info &&
-						!info.fn &&
-						(!info.isAllowed || info.isAllowed(cmd))
-					) {
-						agg[type] = cmd;
+		// actions with a fn run here on the results, the rest are passed to the adapter
+		const adapterActions = {};
+		const serviceActions = [];
+		if (this.settings.actions && query.actions) {
+			for (const [type, cmd] of Object.entries(query.actions)) {
+				const info = this.settings.actions[type];
+
+				if (info && (!info.isAllowed || info.isAllowed(cmd))) {
+					if (info.fn) {
+						serviceActions.push({
+							fn: info.fn,
+							cmd,
+						});
+					} else {
+						adapterActions[type] = cmd;
 					}
+				}
+			}
+		}
 
-					return agg;
-				}, {})
-			: {};
-		const imploded = model.implodeStorage(
-			this.deflate(ctx, selector.params),
-		);
+		let storageParams = {};
+		if (query.params) {
+			storageParams = model.implodeStorage(
+				this.deflate(ctx, query.params),
+			);
+		}
+
 		const res = await this.settings.adapter.read(
 			ctx,
-			{
-				select: {
-					models: [getStorageModel(model)],
-				},
-				where: {
-					conditions: Object.entries(imploded).map(([path, value]) => ({
-						series: model.getReference(),
-						path,
-						operator: 'eq',
-						value,
-					})),
-				},
-			},
-			actions,
+			buildRead(model, query, storageParams),
+			adapterActions,
 		);
 
-		const rtn = res.map((datum) =>
+		let rtn = res.map((datum) =>
 			this.onRead(ctx, this.model.fromDeflated(datum)),
 		);
 
-		const rtn2 = await (this.settings.controller
-			? this.settings.controller.canRead(ctx, rtn, this)
-			: rtn);
-
-		if (this.settings.actions) {
-			return Object.entries(selector.actions).reduce(
-				(agg, [type, cmd]) => {
-					const info = this.settings.actions[type];
-
-					if (
-						info &&
-						info.fn &&
-						(!info.isAllowed || info.isAllowed(cmd))
-					) {
-						agg = info.fn(agg, cmd);
-						agg[type] = cmd;
-					}
-
-					return agg;
-				},
-				rtn2,
-			);
-		} else {
-			return rtn2;
+		if (this.settings.controller) {
+			rtn = await this.settings.controller.canRead(ctx, rtn, this);
 		}
+
+		for (const action of serviceActions) {
+			rtn = action.fn(rtn, action.cmd);
+		}
+
+		return rtn;
 	}
 
 	async externalSelect(
 		ctx: ServiceContextInterface,
-		query: ServiceSelectType,
-	): Promise<ExternalT['structure'][]> {
-		query.params = this.model.fromInflated(query.params);
-
-		return (await this.select(ctx, query)).map((datum) =>
-			this.inflate(ctx, datum),
-		);
-	}
-
-	// TODO: finish
-	// This method is calling a complex query that is based on,
-	// this object. It should use a query builder that I need to
-	// implement yet
-	async search(
-		ctx: ServiceContextInterface,
-		search: InternalT['search'],
-	): Promise<InternalT['structure'][]> {
-		const model = this.getModel();
-		const imploded = model.implode(this.deflate(ctx, search));
-		const res = await this.settings.adapter.read(ctx, {
-			select: {
-				models: [getStorageModel(model)],
-			},
-			where: {
-				conditions: Object.entries(imploded).map(([path, value]) => ({
-					series: model.getReference(),
-					path,
-					operator: 'eq',
-					value,
-				})),
-			},
-		});
-
-		const rtn = res.map((datum) =>
-			this.onRead(ctx, this.model.fromDeflated(datum)),
-		);
-
-		return this.settings.controller
-			? this.settings.controller.canRead(ctx, rtn, this)
-			: rtn;
-	}
-
-	async externalSearch(
-		ctx: ServiceContextInterface,
-		search: ExternalT['search'],
+		query: ExternalT['select'],
 	): Promise<ExternalT['structure'][]> {
 		return (
-			await this.search(ctx, this.model.fromInflated(search.datum))
+			await this.select(ctx, fromExternalSelect(this.model, query))
 		).map((datum) => this.inflate(ctx, datum));
 	}
 
@@ -432,18 +385,11 @@ export class Service<
 		const validator = this.settings.validator;
 		const updateSchema = this.settings.updateSchema;
 		if (validator && updateSchema) {
-			const validations = (
-				await Promise.all(
-					content.map(({delta}) =>
-						validator.validateSchema(updateSchema, delta),
-					),
-				)
-			).flat();
-
-			if (validations.length) {
-				// TODO: How to report all the errors?
-				throw new Error(validations[0]);
-			}
+			await validateAll(
+				validator,
+				updateSchema,
+				content.map(({delta}) => delta),
+			);
 		}
 
 		const rtn = await Promise.all(

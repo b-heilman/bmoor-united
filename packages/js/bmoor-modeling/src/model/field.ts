@@ -33,6 +33,10 @@ export class ModelField<T = unknown>
 		return this.source.storagePath || this.getPath();
 	}
 
+	getExternalPath(): string {
+		return this.source.externalPath || this.getPath();
+	}
+
 	readStorage(root: DynamicObject<T>): T {
 		return this.storagePath.read(root);
 	}

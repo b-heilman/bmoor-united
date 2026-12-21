@@ -96,7 +96,10 @@ await validator.validateSchema(post, {
 		id: 'a-1',
 	},
 });
-// ['is not a string', 'is required']
+// [
+// 	{field: 'title', error: 'is not a string'},
+// 	{field: 'author.name', error: 'is required'},
+// ]
 
 generateTypescript(dict, post);
 // interface blogPost {
@@ -120,7 +123,8 @@ const update = new Schema({
 	],
 });
 
-await validator.validateSchema(update, {title: 5}); // ['is not a string']
+await validator.validateSchema(update, {title: 5});
+// [{field: 'title', error: 'is not a string'}]
 ```
 
 `generateJsonSchema(dict, schema)` builds a JSON Schema, and `schema.implode` /

@@ -28,6 +28,7 @@
   "dependencies": {
     "@bmoor/compiler": "^1.0.0",
     "@bmoor/context": "^1.0.0",
+    "@bmoor/error": "^1.0.0",
     "@bmoor/object": "^1.0.0",
     "@bmoor/path": "^1.0.0",
     "@bmoor/schema": "^1.0.0"

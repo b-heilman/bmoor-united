@@ -657,7 +657,12 @@ describe('@bmoor/schema :: Validator', function () {
 				},
 			);
 
-			expect(res).to.deep.equal(['is required']);
+			expect(res).to.deep.equal([
+				{
+					field: 'favorite.name',
+					error: 'is required',
+				},
+			]);
 		});
 
 		it('should validate every item of a toMany mount', async function () {
@@ -677,7 +682,16 @@ describe('@bmoor/schema :: Validator', function () {
 				},
 			);
 
-			expect(res).to.deep.equal(['is required', 'is not a string']);
+			expect(res).to.deep.equal([
+				{
+					field: 'children[1].name',
+					error: 'is required',
+				},
+				{
+					field: 'children[2].name',
+					error: 'is not a string',
+				},
+			]);
 		});
 	});
 });

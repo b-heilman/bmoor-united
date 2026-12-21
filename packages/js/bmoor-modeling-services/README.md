@@ -46,3 +46,13 @@ const resolvers = graphql.toResolvers(); // {Query: {authors, author}, ...}
 Pass the two to your GraphQL server, for example
 `new ApolloServer({typeDefs: graphql.toString(), resolvers})`. Use `customTypes` to
 declare extra scalars such as `Date`.
+
+The resolvers don't build a security context. Whatever your server puts in the GraphQL
+context is handed to the services as their `ServiceContextInterface`, so build it there
+from the request:
+
+```ts
+await startStandaloneServer(server, {
+	context: async ({req}) => buildSecurityContext(req), // your app's code
+});
+```

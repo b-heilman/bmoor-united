@@ -1,6 +1,7 @@
 import {
 	BuilderGraphql,
 	EnvironmentContextInterface,
+	ServiceContextInterface,
 	ServiceInterface,
 	dictToGraphql,
 } from '@bmoor/modeling';
@@ -30,6 +31,7 @@ function createSchemaResolver(
 				agg[model.getField(relationship.mount).getPath()] = async (
 					src: GraphqlGenericType,
 					actions: GraphqlGenericType,
+					ctx: ServiceContextInterface,
 				) => {
 					// This is the code that runs to process joins
 					const params = relationship.otherFields.reduce(
@@ -44,30 +46,7 @@ function createSchemaResolver(
 						{},
 					);
 
-					// TODO: need to generate a security context here based on
-					//   what is passed
-					const callCtx = {
-						hasPermission() {
-							return true;
-						},
-						async hasClaim() {
-							return true;
-						},
-						hasFlag() {
-							return false;
-						},
-						getFlag() {
-							return null;
-						},
-						getVariable() {
-							return null;
-						},
-						getEnv() {
-							return null;
-						},
-					};
-
-					const res = await other.externalSelect(callCtx, {
+					const res = await other.externalSelect(ctx, {
 						params,
 						actions,
 					});
@@ -82,6 +61,8 @@ function createSchemaResolver(
 	);
 }
 
+// the security context comes from the graphql server's context, the app builds it per
+// request, so resolvers just hand it to the services
 export class Graphql {
 	env: EnvironmentContextInterface;
 	settings: GraphqlJSON;
@@ -176,6 +157,7 @@ export class Graphql {
 				agg[key] = async (
 					_: GraphqlGenericType,
 					actions: GraphqlGenericType,
+					ctx: ServiceContextInterface,
 				) => {
 					// This is the code that runs to process joins
 					const params = {};
@@ -186,30 +168,7 @@ export class Graphql {
 						field.write(params, actions[field.getReference()]);
 					}
 
-					// TODO: need to generate a security context here based on
-					//   what is passed
-					const callCtx = {
-						hasPermission() {
-							return true;
-						},
-						async hasClaim() {
-							return true;
-						},
-						hasFlag() {
-							return false;
-						},
-						getFlag() {
-							return null;
-						},
-						getVariable() {
-							return null;
-						},
-						getEnv() {
-							return null;
-						},
-					};
-
-					const res = await service.externalSelect(callCtx, {
+					const res = await service.externalSelect(ctx, {
 						params,
 						actions,
 					});

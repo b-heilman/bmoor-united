@@ -1,0 +1,278 @@
+import {create} from '@bmoor/error';
+import {DynamicObject} from '@bmoor/object';
+import {Path} from '@bmoor/path';
+
+import type {ModelInterface} from '../model.interface.ts';
+import type {ModelFieldInterface} from '../model/field.interface.ts';
+import type {
+	RequestModel,
+	RequestRead,
+	RequestSelect,
+	RequestWhereCondition,
+	RequestWhereExpression,
+} from '../request.interface.ts';
+import type {
+	ServiceSelectExpression,
+	ServiceSelectType,
+} from './select.interface.ts';
+
+export function getStorageModel(model: ModelInterface): RequestModel {
+	return {
+		name: model.getReference(),
+		fields: model.getFields().map((field) => ({
+			path: field.getStoragePath(),
+		})),
+	};
+}
+
+// one primary key is a simple in, a composite key needs each id matched as a group
+export function idWhere(
+	model: ModelInterface,
+	ids: DynamicObject[],
+): RequestWhereExpression {
+	const fields = model.getPrimaryFields();
+
+	if (fields.length === 1) {
+		const field = fields[0];
+
+		return {
+			conditions: [
+				{
+					series: model.getReference(),
+					path: field.getStoragePath(),
+					operator: 'in',
+					value: ids.map((id) => field.read(id)),
+				},
+			],
+		};
+	} else {
+		return {
+			join: 'or',
+			conditions: ids.map((id) => ({
+				join: 'and',
+				conditions: fields.map((field) => ({
+					series: model.getReference(),
+					path: field.getStoragePath(),
+					operator: 'eq',
+					value: field.read(id),
+				})),
+			})),
+		};
+	}
+}
+
+function findField(
+	model: ModelInterface,
+	path: string,
+	external: boolean,
+): ModelFieldInterface {
+	for (const field of model.getFields()) {
+		let fieldPath = field.getPath();
+		if (external) {
+			fieldPath = field.getExternalPath();
+		}
+
+		if (fieldPath === path) {
+			return field;
+		}
+	}
+
+	throw create('unknown select path', {
+		code: 'BM_MODELING_SELECT_PATH',
+		context: {
+			model: model.getReference(),
+			path,
+			external,
+		},
+	});
+}
+
+// run the value through the model's deflate so storage converters apply
+function toStorageValue(
+	model: ModelInterface,
+	field: ModelFieldInterface,
+	value: unknown,
+): unknown {
+	const datum = {};
+	field.write(datum, value);
+
+	return field.readStorage(model.deflate(datum));
+}
+
+function buildWhere(
+	model: ModelInterface,
+	expression: ServiceSelectExpression,
+): RequestWhereExpression {
+	const rtn: RequestWhereExpression = {
+		conditions: [],
+	};
+
+	if (expression.join) {
+		rtn.join = expression.join;
+	}
+
+	for (const condition of expression.conditions) {
+		if ('conditions' in condition) {
+			rtn.conditions.push(buildWhere(model, condition));
+		} else {
+			const field = findField(model, condition.path, false);
+
+			let value = null;
+			if (condition.operator === 'in') {
+				value = (<unknown[]>condition.value).map((v) =>
+					toStorageValue(model, field, v),
+				);
+			} else {
+				value = toStorageValue(model, field, condition.value);
+			}
+
+			rtn.conditions.push(<RequestWhereCondition>{
+				series: model.getReference(),
+				path: field.getStoragePath(),
+				operator: condition.operator,
+				value,
+			});
+		}
+	}
+
+	return rtn;
+}
+
+// params come in already imploded to storage paths, since deflating them runs service hooks
+export function buildRead(
+	model: ModelInterface,
+	query: ServiceSelectType,
+	storageParams: Record<string, unknown>,
+): RequestRead {
+	const conditions: RequestWhereCondition[] = Object.entries(
+		storageParams,
+	).map(([path, value]) => ({
+		series: model.getReference(),
+		path,
+		operator: 'eq',
+		value,
+	}));
+
+	// params and a where get and'ed together, alone either one is used as is
+	let where: RequestWhereExpression = null;
+	if (conditions.length && query.where) {
+		conditions.push(buildWhere(model, query.where));
+		where = {
+			conditions,
+		};
+	} else if (query.where) {
+		where = buildWhere(model, query.where);
+	} else if (conditions.length) {
+		where = {
+			conditions,
+		};
+	}
+
+	const select: RequestSelect = {
+		models: [getStorageModel(model)],
+	};
+
+	if (query.sort) {
+		select.sorts = query.sort.map((sort) => ({
+			series: model.getReference(),
+			path: findField(model, sort.path, false).getStoragePath(),
+			ascending: sort.ascending,
+		}));
+	}
+
+	if (query.offset) {
+		select.offset = query.offset;
+	}
+
+	const rtn: RequestRead = {
+		select,
+	};
+
+	if (where) {
+		rtn.where = where;
+	}
+
+	return rtn;
+}
+
+function fromExternalValue(
+	model: ModelInterface,
+	field: ModelFieldInterface,
+	value: unknown,
+): unknown {
+	const datum = {};
+	new Path(field.getExternalPath()).write(datum, value);
+
+	return field.read(model.fromInflated(datum));
+}
+
+function fromExternalWhere(
+	model: ModelInterface,
+	expression: ServiceSelectExpression,
+): ServiceSelectExpression {
+	const rtn: ServiceSelectExpression = {
+		conditions: [],
+	};
+
+	if (expression.join) {
+		rtn.join = expression.join;
+	}
+
+	for (const condition of expression.conditions) {
+		if ('conditions' in condition) {
+			rtn.conditions.push(fromExternalWhere(model, condition));
+		} else {
+			const field = findField(model, condition.path, true);
+
+			let value = null;
+			if (condition.operator === 'in') {
+				value = (<unknown[]>condition.value).map((v) =>
+					fromExternalValue(model, field, v),
+				);
+			} else {
+				value = fromExternalValue(model, field, condition.value);
+			}
+
+			rtn.conditions.push({
+				path: field.getPath(),
+				operator: condition.operator,
+				value,
+			});
+		}
+	}
+
+	return rtn;
+}
+
+// external selects use external paths and values, this turns them into the model's own
+export function fromExternalSelect(
+	model: ModelInterface,
+	query: ServiceSelectType,
+): ServiceSelectType {
+	const rtn: ServiceSelectType = {};
+
+	if (query.params) {
+		rtn.params = model.fromInflated(query.params);
+	}
+
+	if (query.where) {
+		rtn.where = fromExternalWhere(model, query.where);
+	}
+
+	if (query.sort) {
+		rtn.sort = query.sort.map((sort) => ({
+			path: findField(model, sort.path, true).getPath(),
+			ascending: sort.ascending,
+		}));
+	}
+
+	if (query.offset) {
+		rtn.offset = query.offset;
+	}
+
+	if (query.actions) {
+		rtn.actions = query.actions;
+	}
+
+	return rtn;
+}

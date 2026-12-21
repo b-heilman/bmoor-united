@@ -21,6 +21,7 @@ export interface ModelFieldJSON extends FieldJSON {
 export interface ModelFieldInterface<T = any> extends FieldInterface<T> {
 	getInfo(): ModelFieldInfo;
 	getStoragePath(): string;
+	getExternalPath(): string;
 	readStorage(root: DynamicObject<T>): T;
 	writeStorage(root: DynamicObject<T>, v: T);
 }

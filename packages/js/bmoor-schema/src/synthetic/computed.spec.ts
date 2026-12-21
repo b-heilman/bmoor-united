@@ -285,7 +285,12 @@ describe('@bmoor/schema :: SyntheticComputedField', function () {
 				},
 			});
 
-			expect(res).to.deep.equal(['is required']);
+			expect(res).to.deep.equal([
+				{
+					field: 'name.last',
+					error: 'is required',
+				},
+			]);
 		});
 	});
 

@@ -1,6 +1,7 @@
 import {expect} from 'chai';
 import {stub} from 'sinon';
 
+import type {ContextualError} from '@bmoor/error';
 import {Schema, SyntheticField, Validator} from '@bmoor/schema';
 
 import {converter} from './converter.ts';
@@ -405,10 +406,19 @@ describe('@bmoor-modeling::Service', function () {
 				});
 			});
 
-			it('should work with a validator', async function () {
+			it('should report the errors of every item', async function () {
 				const myValidator = new Validator();
-				const myStub = stub(myValidator, 'validateSchema').resolves([
-					'fail-whale',
+				const myStub = stub(myValidator, 'validateSchema');
+				myStub.onFirstCall().resolves([]);
+				myStub.onSecondCall().resolves([
+					{
+						field: 'field1',
+						error: 'fail-whale',
+					},
+					{
+						field: 'field2',
+						error: 'fail-orca',
+					},
 				]);
 
 				const service = new Service(
@@ -438,24 +448,37 @@ describe('@bmoor-modeling::Service', function () {
 					},
 				);
 
-				let failed = false;
+				let res: ContextualError = null;
 				try {
 					await service.create(callCtx, [
 						{
 							f1: 'val-1',
 							f2: 'val-2',
 						},
+						{
+							f1: 'val-3',
+							f2: 'val-4',
+						},
 					]);
 				} catch (ex) {
-					failed = true;
-					if (ex instanceof Error) {
-						expect(ex.message).to.equal('fail-whale');
-					} else {
-						expect(true).to.equal(false);
-					}
+					res = <ContextualError>ex;
 				}
 
-				expect(failed).to.equal(true);
+				expect(res.message).to.equal('validation failed');
+				expect(res.contexts[0].code).to.equal('BM_MODELING_VALIDATION');
+				expect(res.contexts[0].context).to.deep.equal({
+					schema: 'junk',
+					errors: [
+						{
+							field: 'field1',
+							error: 'fail-whale',
+						},
+						{
+							field: 'field2',
+							error: 'fail-orca',
+						},
+					],
+				});
 
 				expect(myStub.getCall(0).args[1]).to.deep.equal({
 					f1: 'val-1',
@@ -702,11 +725,172 @@ describe('@bmoor-modeling::Service', function () {
 							{
 								series: 'junk',
 								path: 'field3',
-								operator: 'eq',
+								operator: 'in',
 								value: [12],
 							},
 						],
 					},
+				});
+			});
+
+			it('should accept a single reference', async function () {
+				const service = new Service(
+					new Model(serverCtx, {
+						reference: 'junk',
+						structure: {
+							field1: 'f1',
+							field2: 'f2',
+						},
+						storage: {
+							store1: 'f1',
+							store2: 'f2',
+						},
+						info: {
+							f1: {
+								type: 'string',
+							},
+							f2: {
+								type: 'number',
+								primary: true,
+							},
+						},
+					}),
+					{
+						adapter,
+						controller,
+					},
+				);
+
+				const myStub = stub(adapter, 'read').resolves([]);
+
+				await service.read(callCtx, {
+					field2: 12,
+				});
+
+				expect(myStub.getCall(0).args[1].where).to.deep.equal({
+					conditions: [
+						{
+							series: 'junk',
+							path: 'store2',
+							operator: 'in',
+							value: [12],
+						},
+					],
+				});
+			});
+
+			it('should not call the adapter without references', async function () {
+				const service = new Service(
+					new Model(serverCtx, {
+						reference: 'junk',
+						structure: {
+							field1: 'f1',
+							field2: 'f2',
+						},
+						storage: {
+							store1: 'f1',
+							store2: 'f2',
+						},
+						info: {
+							f1: {
+								type: 'string',
+							},
+							f2: {
+								type: 'number',
+								primary: true,
+							},
+						},
+					}),
+					{
+						adapter,
+						controller,
+					},
+				);
+
+				const myStub = stub(adapter, 'read').resolves([]);
+
+				const res = await service.read(callCtx, []);
+
+				expect(res).to.deep.equal([]);
+				expect(myStub.callCount).to.equal(0);
+			});
+
+			it('should match each composite key as a group', async function () {
+				const service = new Service(
+					new Model(serverCtx, {
+						reference: 'junk',
+						structure: {
+							field1: 'f1',
+							field2: 'f2',
+						},
+						info: {
+							f1: {
+								type: 'string',
+								primary: true,
+							},
+							f2: {
+								type: 'number',
+								primary: true,
+							},
+						},
+					}),
+					{
+						adapter,
+						controller,
+					},
+				);
+
+				const myStub = stub(adapter, 'read').resolves([]);
+
+				await service.read(callCtx, [
+					{
+						field1: 'a',
+						field2: 1,
+					},
+					{
+						field1: 'b',
+						field2: 2,
+					},
+				]);
+
+				expect(myStub.getCall(0).args[1].where).to.deep.equal({
+					join: 'or',
+					conditions: [
+						{
+							join: 'and',
+							conditions: [
+								{
+									series: 'junk',
+									path: 'field1',
+									operator: 'eq',
+									value: 'a',
+								},
+								{
+									series: 'junk',
+									path: 'field2',
+									operator: 'eq',
+									value: 1,
+								},
+							],
+						},
+						{
+							join: 'and',
+							conditions: [
+								{
+									series: 'junk',
+									path: 'field1',
+									operator: 'eq',
+									value: 'b',
+								},
+								{
+									series: 'junk',
+									path: 'field2',
+									operator: 'eq',
+									value: 2,
+								},
+							],
+						},
+					],
 				});
 			});
 		});
@@ -787,7 +971,7 @@ describe('@bmoor-modeling::Service', function () {
 							{
 								series: 'junk',
 								path: 'store2',
-								operator: 'eq',
+								operator: 'in',
 								value: [12],
 							},
 						],
@@ -885,7 +1069,10 @@ describe('@bmoor-modeling::Service', function () {
 			it('should work with a validator', async function () {
 				const myValidator = new Validator();
 				const myStub = stub(myValidator, 'validateSchema').resolves([
-					'fail-whale',
+					{
+						field: 'field1',
+						error: 'fail-whale',
+					},
 				]);
 
 				const model = new Model(serverCtx, {
@@ -927,7 +1114,7 @@ describe('@bmoor-modeling::Service', function () {
 					updateSchema,
 				});
 
-				let failed = false;
+				let res: ContextualError = null;
 				try {
 					await service.update(callCtx, [
 						{
@@ -941,15 +1128,19 @@ describe('@bmoor-modeling::Service', function () {
 						},
 					]);
 				} catch (ex) {
-					failed = true;
-					if (ex instanceof Error) {
-						expect(ex.message).to.equal('fail-whale');
-					} else {
-						expect(true).to.equal(false);
-					}
+					res = <ContextualError>ex;
 				}
 
-				expect(failed).to.equal(true);
+				expect(res.message).to.equal('validation failed');
+				expect(res.contexts[0].context).to.deep.equal({
+					schema: 'junk-update',
+					errors: [
+						{
+							field: 'field1',
+							error: 'fail-whale',
+						},
+					],
+				});
 
 				expect(myStub.getCall(0).args[0]).to.equal(updateSchema);
 				expect(myStub.getCall(0).args[1]).to.deep.equal({
@@ -961,7 +1152,10 @@ describe('@bmoor-modeling::Service', function () {
 			it('should skip validation without an update schema', async function () {
 				const myValidator = new Validator();
 				const myStub = stub(myValidator, 'validateSchema').resolves([
-					'fail-whale',
+					{
+						field: 'field1',
+						error: 'fail-whale',
+					},
 				]);
 
 				const service = new Service(
@@ -1258,11 +1452,67 @@ describe('@bmoor-modeling::Service', function () {
 							{
 								series: 'junk',
 								path: 'field3',
-								operator: 'eq',
+								operator: 'in',
 								value: [123],
 							},
 						],
 					},
+				});
+			});
+
+			it('should only delete what the controller allows', async function () {
+				const service = new Service(
+					new Model(serverCtx, {
+						reference: 'junk',
+						structure: {
+							field1: 'f1',
+							field2: 'f2',
+						},
+						storage: {
+							store1: 'f1',
+							store2: 'f2',
+						},
+						info: {
+							f1: {
+								type: 'string',
+							},
+							f2: {
+								type: 'number',
+								primary: true,
+							},
+						},
+					}),
+					{
+						adapter,
+						controller: Object.assign({}, controller, {
+							async canDelete(ctx, datums) {
+								return datums.slice(1);
+							},
+						}),
+					},
+				);
+
+				const myStub = stub(adapter, 'delete').resolves(1);
+				stub(service, 'read').resolves([]);
+
+				await service.delete(callCtx, [
+					{
+						field2: 1,
+					},
+					{
+						field2: 2,
+					},
+				]);
+
+				expect(myStub.getCall(0).args[1].where).to.deep.equal({
+					conditions: [
+						{
+							series: 'junk',
+							path: 'store2',
+							operator: 'in',
+							value: [2],
+						},
+					],
 				});
 			});
 		});
@@ -1345,7 +1595,7 @@ describe('@bmoor-modeling::Service', function () {
 							{
 								series: 'junk',
 								path: 'store2',
-								operator: 'eq',
+								operator: 'in',
 								value: [123],
 							},
 						],
@@ -1539,6 +1789,218 @@ describe('@bmoor-modeling::Service', function () {
 				expect(myStub.getCall(0).args[2]).to.deep.equal({
 					sort: 'field',
 				});
+			});
+
+			it('should build where, sort, and offset from model paths', async function () {
+				const service = new Service(
+					new Model(serverCtx, {
+						reference: 'junk',
+						structure: {
+							field1: 'f1',
+							field2: 'f2',
+						},
+						storage: {
+							store1: 'f1',
+							store2: 'f2',
+						},
+						info: {
+							f1: {
+								type: 'string',
+							},
+							f2: {
+								type: 'number',
+								primary: true,
+							},
+						},
+					}),
+					{
+						adapter,
+						controller,
+					},
+				);
+
+				const myStub = stub(adapter, 'read').resolves([]);
+
+				await service.select(callCtx, {
+					where: {
+						join: 'or',
+						conditions: [
+							{
+								path: 'field1',
+								operator: 'eq',
+								value: 'a',
+							},
+							{
+								join: 'and',
+								conditions: [
+									{
+										path: 'field2',
+										operator: 'gte',
+										value: 1,
+									},
+									{
+										path: 'field2',
+										operator: 'in',
+										value: [3, 4],
+									},
+								],
+							},
+						],
+					},
+					sort: [
+						{
+							path: 'field2',
+							ascending: false,
+						},
+					],
+					offset: {
+						start: '10',
+						limit: 5,
+					},
+				});
+
+				expect(myStub.getCall(0).args[1]).to.deep.equal({
+					select: {
+						models: [
+							{
+								name: 'junk',
+								fields: [
+									{
+										path: 'store1',
+									},
+									{
+										path: 'store2',
+									},
+								],
+							},
+						],
+						sorts: [
+							{
+								series: 'junk',
+								path: 'store2',
+								ascending: false,
+							},
+						],
+						offset: {
+							start: '10',
+							limit: 5,
+						},
+					},
+					where: {
+						join: 'or',
+						conditions: [
+							{
+								series: 'junk',
+								path: 'store1',
+								operator: 'eq',
+								value: 'a',
+							},
+							{
+								join: 'and',
+								conditions: [
+									{
+										series: 'junk',
+										path: 'store2',
+										operator: 'gte',
+										value: 1,
+									},
+									{
+										series: 'junk',
+										path: 'store2',
+										operator: 'in',
+										value: [3, 4],
+									},
+								],
+							},
+						],
+					},
+				});
+			});
+
+			it('should leave out where with nothing to filter on', async function () {
+				const service = new Service(
+					new Model(serverCtx, {
+						reference: 'junk',
+						structure: {
+							field1: 'f1',
+							field2: 'f2',
+						},
+						storage: {
+							store1: 'f1',
+							store2: 'f2',
+						},
+						info: {
+							f1: {
+								type: 'string',
+							},
+							f2: {
+								type: 'number',
+								primary: true,
+							},
+						},
+					}),
+					{
+						adapter,
+						controller,
+					},
+				);
+
+				const myStub = stub(adapter, 'read').resolves([]);
+
+				await service.select(callCtx, {});
+
+				expect('where' in myStub.getCall(0).args[1]).to.equal(false);
+			});
+
+			it('should throw on a path the model does not have', async function () {
+				const service = new Service(
+					new Model(serverCtx, {
+						reference: 'junk',
+						structure: {
+							field1: 'f1',
+							field2: 'f2',
+						},
+						storage: {
+							store1: 'f1',
+							store2: 'f2',
+						},
+						info: {
+							f1: {
+								type: 'string',
+							},
+							f2: {
+								type: 'number',
+								primary: true,
+							},
+						},
+					}),
+					{
+						adapter,
+						controller,
+					},
+				);
+
+				stub(adapter, 'read').resolves([]);
+
+				let failed = false;
+				try {
+					await service.select(callCtx, {
+						where: {
+							conditions: [
+								{
+									path: 'nope',
+									operator: 'eq',
+									value: 1,
+								},
+							],
+						},
+					});
+					// eslint-disable-next-line
+				} catch (ex) {
+					failed = true;
+				}
+
+				expect(failed).to.equal(true);
 			});
 		});
 
@@ -1745,17 +2207,80 @@ describe('@bmoor-modeling::Service', function () {
 					sort: 'field',
 				});
 			});
-		});
 
-		describe('search', function () {
-			xit('should work', async function () {
-				console.log('TODO');
-			});
-		});
+			it('should turn external paths into storage paths', async function () {
+				const service = new Service(
+					new Model(serverCtx, {
+						reference: 'junk',
+						structure: {
+							field1: 'f1',
+							field2: 'f2',
+						},
+						storage: {
+							store1: 'f1',
+							store2: 'f2',
+						},
+						external: {
+							data: {
+								prop1: 'f1',
+								prop2: 'f2',
+							},
+						},
+						info: {
+							f1: {
+								type: 'string',
+							},
+							f2: {
+								primary: true,
+								type: 'number',
+							},
+						},
+					}),
+					{
+						adapter,
+						controller,
+					},
+				);
 
-		describe('externalSearch', function () {
-			xit('should work', function () {
-				console.log('TODO');
+				const myStub = stub(adapter, 'read').resolves([]);
+
+				await service.externalSelect(callCtx, {
+					where: {
+						conditions: [
+							{
+								path: 'data.prop2',
+								operator: 'lt',
+								value: 5,
+							},
+						],
+					},
+					sort: [
+						{
+							path: 'data.prop1',
+							ascending: true,
+						},
+					],
+				});
+
+				const res = myStub.getCall(0).args[1];
+
+				expect(res.select.sorts).to.deep.equal([
+					{
+						series: 'junk',
+						path: 'store1',
+						ascending: true,
+					},
+				]);
+				expect(res.where).to.deep.equal({
+					conditions: [
+						{
+							series: 'junk',
+							path: 'store2',
+							operator: 'lt',
+							value: 5,
+						},
+					],
+				});
 			});
 		});
 	});

@@ -1,10 +1,12 @@
-import type {BaseContext} from '@apollo/server';
 import {ApolloServer} from '@apollo/server';
 import {strict as assert} from 'assert';
 import {expect} from 'chai';
 import {stub} from 'sinon';
 
-import type {ServiceAdapterInterface} from '@bmoor/modeling';
+import type {
+	ServiceAdapterInterface,
+	ServiceContextInterface,
+} from '@bmoor/modeling';
 import {
 	EnvironmentContext,
 	Model,
@@ -24,9 +26,31 @@ describe('@bmoor/modeling-services : graphql', function () {
 	let adapter1: ServiceAdapterInterface;
 	let adapter2: ServiceAdapterInterface;
 	let adapter3: ServiceAdapterInterface;
+	let callCtx: ServiceContextInterface;
 
 	beforeEach(function () {
 		env = new EnvironmentContext(types);
+
+		callCtx = {
+			hasPermission() {
+				return true;
+			},
+			async hasClaim() {
+				return true;
+			},
+			hasFlag() {
+				return false;
+			},
+			getFlag() {
+				return null;
+			},
+			getVariable() {
+				return null;
+			},
+			getEnv() {
+				return null;
+			},
+		};
 
 		adapter1 = {
 			async create() {
@@ -286,12 +310,16 @@ type Query {
 				},
 			]);
 
-			expect(await resolvers['Query']['entry']({}, {})).to.deep.equal([
+			expect(
+				await resolvers['Query']['entry']({}, {}, callCtx),
+			).to.deep.equal([
 				{
 					bar: 1.1,
 					foo: 'eins',
 				},
 			]);
+			// the context the server hands the resolver is what the service gets
+			expect(read1.getCall(0).args[0]).to.equal(callCtx);
 			expect(read1.getCall(0).args[1]).to.deep.equal({
 				select: {
 					models: [
@@ -308,9 +336,6 @@ type Query {
 						},
 					],
 				},
-				where: {
-					conditions: [],
-				},
 			});
 			read1.restore();
 
@@ -322,7 +347,7 @@ type Query {
 			]);
 
 			expect(
-				await resolvers['Query']['singleEntry']({}, {}),
+				await resolvers['Query']['singleEntry']({}, {}, callCtx),
 			).to.deep.equal({
 				id: 'fier',
 				otherId: 'funf',
@@ -349,9 +374,6 @@ type Query {
 						},
 					],
 				},
-				where: {
-					conditions: [],
-				},
 			});
 			read2.restore();
 
@@ -362,7 +384,9 @@ type Query {
 				},
 			]);
 
-			expect(await resolvers['s3']['parent']({}, {})).to.deep.equal({
+			expect(
+				await resolvers['s3']['parent']({}, {}, callCtx),
+			).to.deep.equal({
 				hello: 'zwei',
 				world: 1.2,
 			});
@@ -382,9 +406,6 @@ type Query {
 						},
 					],
 				},
-				where: {
-					conditions: [],
-				},
 			});
 			read3.restore();
 
@@ -395,7 +416,9 @@ type Query {
 				},
 			]);
 
-			expect(await resolvers['s3']['mount']({}, {})).to.deep.equal([
+			expect(
+				await resolvers['s3']['mount']({}, {}, callCtx),
+			).to.deep.equal([
 				{
 					bar: 1.1,
 					foo: 'eins',
@@ -416,9 +439,6 @@ type Query {
 							],
 						},
 					],
-				},
-				where: {
-					conditions: [],
 				},
 			});
 		});
@@ -443,7 +463,7 @@ type Query {
 				},
 			});
 
-			server = new ApolloServer<BaseContext>({
+			server = new ApolloServer<ServiceContextInterface>({
 				typeDefs: graphql.toString(),
 				resolvers: graphql.toResolvers(),
 				// plugins
@@ -472,8 +492,9 @@ type Query {
 				},
 			]);
 
-			const response = await server.executeOperation({
-				query: `query Search($id: String!) { 
+			const response = await server.executeOperation(
+				{
+					query: `query Search($id: String!) { 
                     singleEntry(id: $id) {
                         id,
 						otherId,
@@ -487,10 +508,25 @@ type Query {
 						}
                     }
                 }`,
-				variables: {id: 'someId'},
-			});
+					variables: {id: 'someId'},
+				},
+				{
+					contextValue: callCtx,
+				},
+			);
 
 			assert(response.body.kind === 'single');
+
+			// apollo hands the nested resolvers a copy of our context, so check what it carries
+			expect(read1.getCall(0).args[0].hasPermission).to.equal(
+				callCtx.hasPermission,
+			);
+			expect(read2.getCall(0).args[0].hasPermission).to.equal(
+				callCtx.hasPermission,
+			);
+			expect(read3.getCall(0).args[0].hasPermission).to.equal(
+				callCtx.hasPermission,
+			);
 			expect(response.body.singleResult.data.singleEntry).to.deep.equal({
 				id: 'fier',
 				otherId: 'funf',
@@ -597,15 +633,20 @@ type Query {
 				},
 			]);
 
-			const response = await server.executeOperation({
-				query: `query Search($id: String!) { 
+			const response = await server.executeOperation(
+				{
+					query: `query Search($id: String!) { 
                     entry(foo: $id) {
                         foo,
 						bar
                     }
                 }`,
-				variables: {id: 'someId'},
-			});
+					variables: {id: 'someId'},
+				},
+				{
+					contextValue: callCtx,
+				},
+			);
 
 			assert(response.body.kind === 'single');
 			expect(response.body.singleResult.data.entry).to.deep.equal([

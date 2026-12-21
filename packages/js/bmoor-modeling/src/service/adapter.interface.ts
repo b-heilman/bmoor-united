@@ -17,7 +17,6 @@ export interface ServiceAdapterGenerics extends ModelInternalGenerics {
 	reference?: DynamicObject;
 	delta?: DynamicObject;
 	select?: ServiceSelectType;
-	search?: DynamicObject;
 }
 
 export interface ServiceAdapterInterface<

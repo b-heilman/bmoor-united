@@ -131,7 +131,12 @@ describe('@bmoor/schema :: SyntheticSchema', function () {
 				},
 			});
 
-			expect(res).to.deep.equal(['is required']);
+			expect(res).to.deep.equal([
+				{
+					field: 'user.name',
+					error: 'is required',
+				},
+			]);
 		});
 	});
 });

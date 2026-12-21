@@ -15,7 +15,7 @@ The main pieces:
 
 - `ModelContext`: the shared hooks and converters.
 - `Model`: a schema plus per-field hooks, and optional `external` and `storage` shapes.
-- `Service`: create, read, update, delete and search for one model, through an adapter.
+- `Service`: create, read, update, delete and select for one model, through an adapter.
   It runs an optional controller (permission checks) and validator.
 - `EnvironmentContext`: a `Dictionary` of every model, plus the services that run them.
 
@@ -77,10 +77,29 @@ validator.setDictionary(env);
 await authors.create(callCtx, [{id: 'a-1', name: 'Bob'}]);
 // [{id: 'a-1', name: 'Bob', createdAt: 1797650677342}]
 
-await authors.create(callCtx, [{id: 'a-2'}]); // throws 'is required'
+await authors.create(callCtx, [{id: 'a-2'}]);
+// throws 'validation failed', code BM_MODELING_VALIDATION, with
+// context.errors: [{field: 'name', error: 'is required'}]
 
-await authors.read(callCtx, [{id: 'a-1'}]);
+await authors.read(callCtx, {id: 'a-1'}); // one id or a list, always returns a list
+
+// select uses the model's paths, the service turns them into storage paths
+await authors.select(callCtx, {
+	params: {name: 'Bob'}, // shorthand for eq conditions
+	where: {
+		join: 'or',
+		conditions: [
+			{path: 'createdAt', operator: 'gte', value: 1797650000000},
+			{path: 'id', operator: 'in', value: ['a-1', 'a-3']},
+		],
+	},
+	sort: [{path: 'name', ascending: true}],
+	offset: {start: '0', limit: 20},
+});
 ```
+
+`externalSelect` takes the same query in external paths and values. GraphQL resolvers
+use it, passing their arguments as `params`.
 
 `callCtx` is the caller's security context (`ContextSecurityInterface` from
 `@bmoor/context`). For partial updates, pass `updateSchema` (a synthetic schema from

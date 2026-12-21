@@ -7,7 +7,9 @@ export type * from './model.interface.ts';
 export type * from './service.interface.ts';
 export type * from './service/adapter.interface.ts';
 export type * from './model/context.interface.ts';
+export type * from './service/context.interface.ts';
 export type * from './service/controller.interface.ts';
+export type * from './service/select.interface.ts';
 export type * from './typing.interface.ts';
 
 export {BuilderGraphql} from './builder/graphql.ts';
