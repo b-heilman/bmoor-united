@@ -52,7 +52,10 @@ export class Validator implements ValidatorInterface {
 		const input = field.read(obj);
 		const type = types.getType(field.getType());
 
-		if (!type) {
+		if (field.getInfo().computed) {
+			// computed fields take no input, so there's nothing to check
+			return null;
+		} else if (!type) {
 			return 'is an unknown type';
 		} else {
 			const toTest = type.info.validations;

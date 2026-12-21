@@ -9,11 +9,12 @@ import type {
 	FieldType,
 } from '../field.interface.ts';
 import {SchemaInterface} from '../schema.interface.ts';
-import {
-	SyntheticFieldJSON,
+import type {
 	SyntheticFieldSettings,
+	SyntheticReferenceFieldJSON,
 } from './field.interface.ts';
 
+// mounts another schema's field on its own path
 export class SyntheticField<T = unknown> implements FieldInterface {
 	source: SyntheticFieldSettings;
 	schema: SchemaInterface;
@@ -70,7 +71,7 @@ export class SyntheticField<T = unknown> implements FieldInterface {
 		return this.path.write(root, v);
 	}
 
-	toJSON(): SyntheticFieldJSON {
+	toJSON(): SyntheticReferenceFieldJSON {
 		return {
 			ref: this.getReference(),
 			path: this.getPath(),

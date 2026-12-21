@@ -21,6 +21,7 @@ export {generateTypescript} from './builder/typescript.ts';
 export {Dictionary} from './dictionary.ts';
 export {Field} from './field.ts';
 export {Schema, reduceStructure} from './schema.ts';
+export {SyntheticComputedField} from './synthetic/computed.ts';
 export {SyntheticField} from './synthetic/field.ts';
 export {types, Typing} from './typing.ts';
 export {validator, Validator} from './validator.ts';

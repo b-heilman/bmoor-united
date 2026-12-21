@@ -10,7 +10,6 @@ import type {
 	RelationshipReference,
 } from './relationship.interface.ts';
 import type {SyntheticFieldJSON} from './synthetic/field.interface.ts';
-import type {SyntheticField} from './synthetic/field.ts';
 
 export type SchemaReference = string;
 
@@ -33,7 +32,8 @@ export interface BaseSchemaJSON extends BaseSchemaSettings {
 
 export interface SyntheticSchemaSettings {
 	reference?: SchemaReference;
-	structure: SyntheticField[];
+	// a SyntheticField or SyntheticComputedField
+	structure: FieldInterface[];
 }
 
 export interface SyntheticSchemaJSON {

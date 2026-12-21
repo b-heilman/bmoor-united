@@ -20,6 +20,7 @@ export interface FieldBaseInfo {
 
 export interface FieldGeneralInfo extends FieldBaseInfo {
 	primary?: boolean;
+	computed?: boolean; // computed fields take no input, so they skip validation
 	type: FieldType;
 }
 
