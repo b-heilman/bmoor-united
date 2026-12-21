@@ -57,7 +57,7 @@ export interface GraphComputeInterface<
 // 12/05/21:eagles:past:pass-yards -> yards for the season for team
 // GraphComputeSelectorMode
 
-export {NodeValueSelector} from '@bmoor/graph/src/node.interface.ts';
+export {NodeValueSelector} from '@bmoor/graph';
 
 export interface GraphComputeBuilderPage extends GraphBuilder {
 	interval: IntervalInterface;

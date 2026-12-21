@@ -58,6 +58,6 @@
     "finalize": "npm run prettier && npm run validate",
     "version:bump": "changeset add",
     "version": "npm run finalize && changeset version",
-    "publish": "changeset publish"
+    "publish": "npm run build && changeset publish"
   }
 }

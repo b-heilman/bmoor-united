@@ -8,6 +8,12 @@ I'm working on getting bmoor ported over to a typescript monorepo.  While I am d
 npm init -w ./packages/js/<new package name>
 ```
 
+Then copy `tsconfig.json`, `tsconfig.build.json` and the `main` / `types` / `exports` /
+`files` / `scripts` fields from an existing package. Packages compile `src/` to ESM in
+`dist/`, which is what gets published. Inside the repo, the `bmoor-source` export
+condition (set in the root `tsconfig.json` and `.mocharc.cjs`) points sibling packages at
+their `src/`, so tests and type-checks don't need a build first.
+
 ## How the packages fit together
 
 The arrows point from a package to the packages it depends on. This map comes from the

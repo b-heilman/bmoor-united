@@ -29,16 +29,14 @@ export function reduceStructure(
 	} else {
 		const paths = implode(structure);
 		return Object.entries(paths).map(([path, reference]) => {
-			let ref: string;
-
-			if (isArray(reference)) {
-				ref = reference[0];
-			} else {
-				ref = <string>reference;
+			// a template array holds one reference, nested as deep as the path's arrays
+			let ref = reference;
+			while (isArray(ref)) {
+				ref = ref[0];
 			}
 
 			return {
-				ref,
+				ref: <string>ref,
 				path,
 			};
 		});

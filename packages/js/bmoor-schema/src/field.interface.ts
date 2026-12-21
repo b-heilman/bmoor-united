@@ -1,9 +1,5 @@
 import {DynamicObject} from '@bmoor/object';
-import {
-	PathArray,
-	PathLeaf,
-	PathObject,
-} from '@bmoor/path/src/path.interface.ts';
+import type {PathArray, PathLeaf, PathObject} from '@bmoor/path';
 
 import {SchemaInterface} from './schema.interface.ts';
 

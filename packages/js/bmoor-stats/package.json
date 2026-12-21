@@ -3,10 +3,17 @@
   "version": "1.0.0",
   "type": "module",
   "description": "Statistics functions",
-  "main": "src/index.ts",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "bmoor-source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
   "files": [
-    "src/*[!.spec].js",
-    "src/**/*[!.spec].js"
+    "dist"
   ],
   "repository": {
     "type": "git",
@@ -22,10 +29,9 @@
     "@bmoor/error": "^1.0.0"
   },
   "scripts": {
-    "build": "mkdir -p dist/; cp -r src/ dist/src;  cp package.json dist/package.json",
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
     "lint": "eslint --fix ./src",
-    "test": "mocha --recursive \"./src/*.spec.ts\"",
-    "publish": "echo \"streaming publishing...\""
+    "test": "mocha --recursive \"./src/*.spec.ts\""
   },
   "keywords": [],
   "devDependencies": {}

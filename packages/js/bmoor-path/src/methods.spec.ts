@@ -119,10 +119,57 @@ describe('bmoor-path::methods', function () {
 			};
 
 			expect(implode<string | number>(t)).to.deep.equal({
-				'time[].start': 99,
-				'time[].stop': 100,
-				'id[]': 'woot',
-				'foo[][].bar': 'hello',
+				'time[].start': [99],
+				'time[].stop': [100],
+				'id[]': ['woot'],
+				'foo[][].bar': [['hello']],
+			});
+		});
+
+		it('should collect the values from every item of an array', function () {
+			const t = {
+				teams: [
+					{
+						name: 'kc',
+						players: [
+							{
+								name: 'a',
+							},
+							{
+								name: 'b',
+							},
+						],
+					},
+					{
+						name: 'buf',
+						players: [
+							{
+								name: 'c',
+							},
+						],
+					},
+				],
+			};
+
+			const res = implode(t);
+
+			expect(res).to.deep.equal({
+				'teams[].name': ['kc', 'buf'],
+				'teams[].players[].name': [['a', 'b'], ['c']],
+			});
+
+			expect(explode(res)).to.deep.equal(t);
+		});
+
+		it('should keep an empty array', function () {
+			const res = implode({
+				x: [],
+				y: 1,
+			});
+
+			expect(res).to.deep.equal({
+				y: 1,
+				'x[]': [],
 			});
 		});
 	});
