@@ -49,7 +49,6 @@ export class Validator implements ValidatorInterface {
 		field: FieldInterface,
 	): Promise<ValidationError> {
 		const types = this.env.getTyping();
-		const input = field.read(obj);
 		const type = types.getType(field.getType());
 
 		if (field.getInfo().computed) {
@@ -58,6 +57,7 @@ export class Validator implements ValidatorInterface {
 		} else if (!type) {
 			return 'is an unknown type';
 		} else {
+			const input = field.read(obj);
 			const toTest = type.info.validations;
 			const info = field.getInfo();
 			const c = toTest.length;
@@ -110,29 +110,28 @@ export class Validator implements ValidatorInterface {
 				const relationship = schema.getMountRelationship(
 					field.getReference(),
 				);
-				const mounted = field.read(obj);
 
 				let rtn = [];
 				if (error) {
 					rtn = [error];
-				} else if (
+				} else if (relationship) {
+					const mounted = field.read(obj);
+
 					// a mount with no data already got checked against need above
-					relationship &&
-					mounted !== null &&
-					mounted !== undefined
-				) {
-					const other = this.env.getSchema(relationship.other);
+					if (mounted !== null && mounted !== undefined) {
+						const other = this.env.getSchema(relationship.other);
 
-					if (relationship.type === 'toOne') {
-						rtn = await this.validateSchema(other, mounted);
-					} else if (!Array.isArray(mounted)) {
-						rtn = ['toMany implies array, but none received'];
-					} else {
-						const nested = await Promise.all(
-							mounted.map((item) => this.validateSchema(other, item)),
-						);
+						if (relationship.type === 'toOne') {
+							rtn = await this.validateSchema(other, mounted);
+						} else if (!Array.isArray(mounted)) {
+							rtn = ['toMany implies array, but none received'];
+						} else {
+							const nested = await Promise.all(
+								mounted.map((item) => this.validateSchema(other, item)),
+							);
 
-						rtn = nested.flat();
+							rtn = nested.flat();
+						}
 					}
 				}
 

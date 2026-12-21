@@ -10,8 +10,11 @@ import {SyntheticComputedField} from './computed.ts';
 import {SyntheticField} from './field.ts';
 
 describe('@bmoor/schema :: SyntheticComputedField', function () {
+	let dict: Dictionary<TypingAlias>;
 	let user: Schema;
 	let userView: Schema;
+	let first: SyntheticField;
+	let last: SyntheticField;
 
 	beforeEach(function () {
 		user = new Schema({
@@ -38,12 +41,12 @@ describe('@bmoor/schema :: SyntheticComputedField', function () {
 			],
 		});
 
-		const first = new SyntheticField({
+		first = new SyntheticField({
 			ref: 'first',
 			path: 'name.first',
 			extends: user.getField('first'),
 		});
-		const last = new SyntheticField({
+		last = new SyntheticField({
 			ref: 'last',
 			path: 'name.last',
 			extends: user.getField('last'),
@@ -61,9 +64,168 @@ describe('@bmoor/schema :: SyntheticComputedField', function () {
 						type: 'string',
 					},
 					arguments: [first, last],
-					fn: (a, b) => a + ' ' + b,
+					method: 'fullName',
 				}),
 			],
+		});
+
+		dict = new Dictionary<TypingAlias>(types);
+		dict.addMethod('fullName', (a, b) => a + ' ' + b);
+		dict.addSchema(user);
+		dict.addSchema(userView);
+	});
+
+	describe('::connect', function () {
+		function buildView(args: SyntheticField[], method: string) {
+			return new Schema({
+				reference: 'user-view-2',
+				structure: [
+					first,
+					last,
+					new SyntheticComputedField({
+						ref: 'full',
+						path: 'name.full',
+						info: {
+							type: 'string',
+						},
+						arguments: args,
+						method,
+					}),
+				],
+			});
+		}
+
+		it('should throw if the method is not registered', function () {
+			let failed = false;
+			try {
+				dict.addSchema(buildView([first, last], 'notThere'));
+				// eslint-disable-next-line
+			} catch (ex) {
+				failed = true;
+			}
+
+			expect(failed).to.equal(true);
+		});
+
+		it('should throw if the arguments do not match the method', function () {
+			let failed = false;
+			try {
+				dict.addSchema(buildView([first], 'fullName'));
+				// eslint-disable-next-line
+			} catch (ex) {
+				failed = true;
+			}
+
+			expect(failed).to.equal(true);
+		});
+
+		it('should throw on read if it was never connected', function () {
+			const view = buildView([first, last], 'fullName');
+
+			let failed = false;
+			try {
+				view.getField('full').read({
+					name: {
+						first: 'Ann',
+						last: 'Lee',
+					},
+				});
+				// eslint-disable-next-line
+			} catch (ex) {
+				failed = true;
+			}
+
+			expect(failed).to.equal(true);
+		});
+	});
+
+	describe('constants', function () {
+		let sorted: Schema;
+
+		beforeEach(function () {
+			sorted = new Schema({
+				reference: 'user-sorted',
+				structure: [
+					first,
+					last,
+					new SyntheticComputedField({
+						ref: 'sort',
+						path: 'sort',
+						info: {
+							type: 'string',
+						},
+						arguments: [last, ', ', first],
+						method: 'join',
+					}),
+				],
+			});
+
+			dict.addMethod('join', (a, sep, b) => a + sep + b);
+			dict.addSchema(sorted);
+		});
+
+		it('should pass constants through as they are', function () {
+			const res = sorted.getField('sort').read({
+				name: {
+					first: 'Ann',
+					last: 'Lee',
+				},
+			});
+
+			expect(res).to.equal('Lee, Ann');
+		});
+
+		it('should count constants against the method arguments', function () {
+			const view = new Schema({
+				reference: 'user-sorted-2',
+				structure: [
+					first,
+					last,
+					new SyntheticComputedField({
+						ref: 'sort',
+						path: 'sort',
+						info: {
+							type: 'string',
+						},
+						arguments: [last, first],
+						method: 'join',
+					}),
+				],
+			});
+
+			let failed = false;
+			try {
+				dict.addSchema(view);
+				// eslint-disable-next-line
+			} catch (ex) {
+				failed = true;
+			}
+
+			expect(failed).to.equal(true);
+		});
+
+		it('should write constants into the json as they are', function () {
+			const res = sorted.getField('sort').toJSON();
+
+			expect(res).to.deep.equal({
+				ref: 'sort',
+				path: 'sort',
+				info: {
+					type: 'string',
+				},
+				arguments: [
+					{
+						schema: 'user-sorted',
+						field: 'last',
+					},
+					', ',
+					{
+						schema: 'user-sorted',
+						field: 'first',
+					},
+				],
+				method: 'join',
+			});
 		});
 	});
 
@@ -115,7 +277,7 @@ describe('@bmoor/schema :: SyntheticComputedField', function () {
 
 	describe('validation', function () {
 		it('should skip the computed field', async function () {
-			validator.setDictionary(new Dictionary<TypingAlias>(types));
+			validator.setDictionary(dict);
 
 			const res = await validator.validateSchema(userView, {
 				name: {
@@ -147,7 +309,7 @@ describe('@bmoor/schema :: SyntheticComputedField', function () {
 						field: 'last',
 					},
 				],
-				fn: "(a, b) => a + ' ' + b",
+				method: 'fullName',
 			});
 		});
 	});

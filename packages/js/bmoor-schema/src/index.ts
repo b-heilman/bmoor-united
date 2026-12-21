@@ -7,6 +7,7 @@ export type {
 	FieldPathLink,
 	FieldInterface,
 	FieldReference,
+	FieldReferenceJSON,
 } from './field.interface.ts';
 export type * from './relationship.interface.ts';
 export type * from './schema.interface.ts';

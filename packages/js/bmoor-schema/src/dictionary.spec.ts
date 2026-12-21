@@ -180,4 +180,111 @@ describe('@bmoor/schema :: Knowledge', function () {
 			expect(failed).to.equal(true);
 		});
 	});
+
+	describe('::getTruth', function () {
+		let user: Schema;
+
+		function buildOrder(truth) {
+			return new Schema({
+				reference: 'order',
+				info: {
+					id: {
+						type: 'string',
+						primary: true,
+					},
+					email: {
+						type: 'string',
+						truth,
+					},
+				},
+				structure: [
+					{
+						path: 'id',
+						ref: 'id',
+					},
+					{
+						path: 'customer.email',
+						ref: 'email',
+					},
+				],
+			});
+		}
+
+		beforeEach(function () {
+			user = new Schema({
+				reference: 'user',
+				info: {
+					email: {
+						type: 'string',
+					},
+				},
+				structure: [
+					{
+						path: 'email',
+						ref: 'email',
+					},
+				],
+			});
+
+			knowledge.addSchema(user);
+		});
+
+		it('should find the field that is the source of truth', function () {
+			const order = buildOrder({
+				schema: 'user',
+				field: 'email',
+			});
+
+			knowledge.addSchema(order);
+
+			const res = knowledge.getTruth(order.getField('email'));
+
+			expect(res).to.equal(user.getField('email'));
+		});
+
+		it('should return null for a field without a truth', function () {
+			const order = buildOrder(undefined);
+
+			knowledge.addSchema(order);
+
+			const res = knowledge.getTruth(order.getField('id'));
+
+			expect(res).to.equal(null);
+		});
+
+		it('should throw when the truth schema is unknown', function () {
+			let failed = false;
+			try {
+				knowledge.addSchema(
+					buildOrder({
+						schema: 'nope',
+						field: 'email',
+					}),
+				);
+				// eslint-disable-next-line
+			} catch (ex) {
+				failed = true;
+			}
+
+			expect(failed).to.equal(true);
+			expect(knowledge.getSchema('order')).to.equal(undefined);
+		});
+
+		it('should throw when the truth field is unknown', function () {
+			let failed = false;
+			try {
+				knowledge.addSchema(
+					buildOrder({
+						schema: 'user',
+						field: 'nope',
+					}),
+				);
+				// eslint-disable-next-line
+			} catch (ex) {
+				failed = true;
+			}
+
+			expect(failed).to.equal(true);
+		});
+	});
 });

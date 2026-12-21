@@ -4,13 +4,17 @@ import {toCamelCase} from '@bmoor/string';
 import {
 	DictionaryInterface,
 	DictionaryJSON,
+	DictionaryMethod,
+	MethodReference,
 } from './dictionary.interface.ts';
+import type {FieldInterface} from './field.interface.ts';
 import type {RelationshipReference} from './relationship.interface.ts';
 import type {
 	SchemaInterface,
 	SchemaReference,
 	SchemaRelationship,
 } from './schema.interface.ts';
+import {SyntheticComputedField} from './synthetic/computed.ts';
 import type {TypingAlias, TypingInterface} from './typing.interface.ts';
 
 export class Dictionary<
@@ -18,6 +22,7 @@ export class Dictionary<
 > implements DictionaryInterface<TypingT> {
 	typing: TypingInterface<TypingT>;
 	schemas: Record<SchemaReference, SchemaInterface>;
+	methods: Record<MethodReference, DictionaryMethod>;
 
 	constructor(
 		typing: TypingInterface<TypingT>,
@@ -25,6 +30,7 @@ export class Dictionary<
 	) {
 		this.typing = typing;
 		this.schemas = {};
+		this.methods = {};
 
 		if (schemas) {
 			for (const schema of schemas) {
@@ -47,6 +53,57 @@ export class Dictionary<
 		}
 
 		this.schemas[ref] = schema;
+
+		// computed fields find their method here, so methods need to be added first,
+		// and a truth has to point at a schema that's already here
+		try {
+			for (const field of schema.getFields()) {
+				if (field instanceof SyntheticComputedField) {
+					field.connect(this);
+				}
+
+				this.getTruth(field);
+			}
+		} catch (ex) {
+			delete this.schemas[ref];
+
+			throw ex;
+		}
+	}
+
+	// the field a copy points to as its source of truth, if it has one
+	getTruth(field: FieldInterface): FieldInterface {
+		const truth = field.getInfo().truth;
+
+		let rtn = null;
+		if (truth) {
+			const schema = this.getSchema(truth.schema);
+
+			if (schema) {
+				rtn = schema.getField(truth.field);
+			}
+
+			if (!rtn) {
+				throw create('field truth points to an unknown field', {
+					code: 'BM_SCHEMA_UNKNOWN_TRUTH',
+					context: {
+						field: field.getReference(),
+						schema: truth.schema,
+						truth: truth.field,
+					},
+				});
+			}
+		}
+
+		return rtn;
+	}
+
+	addMethod(ref: MethodReference, fn: DictionaryMethod) {
+		this.methods[ref] = fn;
+	}
+
+	getMethod(ref: MethodReference): DictionaryMethod {
+		return this.methods[ref] || null;
 	}
 
 	getSchema(ref: SchemaReference): SchemaInterface {

@@ -1,7 +1,10 @@
 import {DynamicObject} from '@bmoor/object';
 import type {PathArray, PathLeaf, PathObject} from '@bmoor/path';
 
-import {SchemaInterface} from './schema.interface.ts';
+import type {
+	SchemaInterface,
+	SchemaReference,
+} from './schema.interface.ts';
 
 export type FieldPath = string;
 export type FieldType = string;
@@ -13,6 +16,11 @@ export enum FieldNeed {
 	optional = 'optional',
 }
 
+export interface FieldReferenceJSON {
+	schema: SchemaReference;
+	field: FieldReference;
+}
+
 export interface FieldBaseInfo {
 	need?: FieldNeed;
 	isMany?: boolean;
@@ -21,6 +29,7 @@ export interface FieldBaseInfo {
 export interface FieldGeneralInfo extends FieldBaseInfo {
 	primary?: boolean;
 	computed?: boolean; // computed fields take no input, so they skip validation
+	truth?: FieldReferenceJSON; // this is a copy, the field it points to is the source of truth
 	type: FieldType;
 }
 

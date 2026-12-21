@@ -1,19 +1,15 @@
+import type {MethodReference} from '../dictionary.interface.ts';
 import {
 	FieldInterface,
 	FieldPath,
 	FieldReference,
+	FieldReferenceJSON,
 	FieldType,
 } from '../field.interface.ts';
-import type {SchemaReference} from '../schema.interface.ts';
 
 // synthetic fields come in two kinds:
 //   SyntheticField: mounts a field from a different schema on its own path
 //   SyntheticComputedField: reads other fields and does a calculation, so it takes no input
-
-export interface FieldReferenceJSON {
-	schema: SchemaReference;
-	field: FieldReference;
-}
 
 export interface SyntheticFieldSettings {
 	ref?: FieldReference;
@@ -27,6 +23,17 @@ export interface SyntheticReferenceFieldJSON {
 	source: FieldReferenceJSON;
 }
 
+// constants are never objects, so in json an object is always a field reference
+export type SyntheticComputedConstant = string | number | boolean | null;
+
+export type SyntheticComputedArgument =
+	| FieldInterface
+	| SyntheticComputedConstant;
+
+export type SyntheticComputedArgumentJSON =
+	| FieldReferenceJSON
+	| SyntheticComputedConstant;
+
 export interface SyntheticComputedFieldInfo {
 	type: FieldType;
 	isMany?: boolean;
@@ -36,17 +43,16 @@ export interface SyntheticComputedFieldSettings {
 	ref?: FieldReference;
 	path: FieldPath;
 	info: SyntheticComputedFieldInfo;
-	arguments: FieldInterface[];
-	// eslint-disable-next-line  @typescript-eslint/no-explicit-any
-	fn: (...args: any[]) => unknown;
+	arguments: SyntheticComputedArgument[];
+	method: MethodReference; // looked up with the dictionary's addMethod
 }
 
 export interface SyntheticComputedFieldJSON {
 	ref?: FieldReference;
 	path: FieldPath;
 	info: SyntheticComputedFieldInfo;
-	arguments: FieldReferenceJSON[];
-	fn: string; // TODO: for now this is fn.toString(), loading it back needs a better encoding
+	arguments: SyntheticComputedArgumentJSON[];
+	method: MethodReference;
 }
 
 export type SyntheticFieldJSON =
