@@ -1,9 +1,28 @@
+import {stripList} from '@bmoor/path';
+
 import {DictionaryInterface} from '../dictionary.interface.ts';
+import {fieldToKeys} from '../methods.ts';
 import type {SchemaInterface} from '../schema.interface.ts';
 import type {
 	BuilderJSONSchemaNode,
 	BuilderJSONSchemaObject,
 } from './jsonschema.interface.ts';
+
+// puts a list around the node for every [] on its key
+function wrapLists(
+	node: BuilderJSONSchemaNode,
+	depth: number,
+): BuilderJSONSchemaNode {
+	let rtn = node;
+	for (let i = 0; i < depth; i++) {
+		rtn = {
+			type: 'array',
+			items: rtn,
+		};
+	}
+
+	return rtn;
+}
 
 export function generateJsonSchema(
 	env: DictionaryInterface,
@@ -16,73 +35,41 @@ export function generateJsonSchema(
 	};
 
 	for (const field of schema.getFields()) {
-		const chain = field.getPathChain();
+		const keys = fieldToKeys(field);
+		const leaf = keys.pop();
 
-		let cur: BuilderJSONSchemaNode = root;
+		let cur = root;
+		for (const key of keys) {
+			const name = stripList(key);
 
-		for (const link of chain) {
-			if ('properties' in cur) {
-				const ref = link.reference; // this.ctx.formatName(link.reference, 'jsonschema');
-
-				if (link.type === 'object') {
-					if (!(ref in cur.properties)) {
-						cur.properties[ref] = {
-							type: 'object',
-							properties: {},
-						};
-					}
-				} else if (link.type === 'array') {
-					if (!(ref in cur.properties)) {
-						cur.properties[ref] = {
-							type: 'array',
-							items: {},
-						};
-					}
-				} else {
-					cur.properties[ref] = {
-						type: types.getType(link.fieldType).alias.json,
-					};
-				}
-
-				cur = cur.properties[ref];
-			} else if ('items' in cur) {
-				if (link.type === 'object') {
-					if (!cur.items.type) {
-						Object.assign(cur.items, {
-							type: 'object',
-							properties: {},
-						});
-					}
-
-					cur = cur.items;
-				} else if (link.type === 'array') {
-					if (!cur.items.type) {
-						Object.assign(cur.items, {
-							type: 'array',
-							items: {},
-						});
-					}
-
-					cur = cur.items;
-				} else {
-					if (link.reference) {
-						const ref = link.reference; // this.ctx.formatName(link.reference, 'jsonschema');
-						if (!('properties' in cur.items)) {
-							cur.items = {
-								type: 'object',
-								properties: {},
-							};
-						}
-
-						cur = cur.items.properties[ref] = {
-							type: types.getType(link.fieldType).alias.json,
-						};
-					} else {
-						cur.items.type = types.getType(link.fieldType).alias.json;
-					}
-				}
+			let node = cur.properties[name];
+			if (!node) {
+				node = wrapLists(
+					{
+						type: 'object',
+						properties: {},
+					},
+					(key.length - name.length) / 2,
+				);
+				cur.properties[name] = node;
 			}
+
+			// fields go on what's in the list, not the list
+			while ('items' in node) {
+				node = node.items;
+			}
+
+			cur = <BuilderJSONSchemaObject>node;
 		}
+
+		const name = stripList(leaf);
+
+		cur.properties[name] = wrapLists(
+			{
+				type: types.getType(field.getType()).alias.json,
+			},
+			(leaf.length - name.length) / 2,
+		);
 	}
 
 	return root;

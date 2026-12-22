@@ -13,17 +13,13 @@ export type * from './service/controller.interface.ts';
 export type * from './service/select.interface.ts';
 export type * from './typing.interface.ts';
 
+export {pathToKeys, stripList} from '@bmoor/path';
+
 export {BuilderGraphql} from './builder/graphql.ts';
 export {Converter, converter} from './converter.ts';
 export {EnvironmentContext} from './environment/context.ts';
 export {Hooker, hooks} from './hooker.ts';
-export {
-	dictToGraphql,
-	pathToKeys,
-	stripList,
-	trackScalar,
-	wrapMany,
-} from './methods.ts';
+export {dictToGraphql, trackScalar, wrapMany} from './methods.ts';
 export {Model} from './model.ts';
 export {ModelContext} from './model/context.ts';
 export {Service} from './service.ts';

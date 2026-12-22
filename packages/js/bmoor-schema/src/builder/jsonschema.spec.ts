@@ -86,4 +86,91 @@ describe('@bmoor/schema :: BuilderJSONSchema', function () {
 			},
 		});
 	});
+
+	it('should write lists', function () {
+		const schema = new Schema({
+			reference: 's-1',
+			info: {
+				name: {
+					type: 'string',
+				},
+				tags: {
+					type: 'string',
+					isMany: true,
+				},
+				labels: {
+					type: 'string',
+				},
+				cell: {
+					type: 'number',
+				},
+			},
+			structure: [
+				{
+					path: 'items[].info.name',
+					ref: 'name',
+				},
+				{
+					path: 'items[].tags',
+					ref: 'tags',
+				},
+				{
+					path: 'labels[]',
+					ref: 'labels',
+				},
+				{
+					path: 'grid[][].cell',
+					ref: 'cell',
+				},
+			],
+		});
+
+		expect(generateJsonSchema(env, schema)).to.deep.equal({
+			type: 'object',
+			properties: {
+				items: {
+					type: 'array',
+					items: {
+						type: 'object',
+						properties: {
+							info: {
+								type: 'object',
+								properties: {
+									name: {
+										type: 'string',
+									},
+								},
+							},
+							tags: {
+								type: 'array',
+								items: {
+									type: 'string',
+								},
+							},
+						},
+					},
+				},
+				labels: {
+					type: 'array',
+					items: {
+						type: 'string',
+					},
+				},
+				grid: {
+					type: 'array',
+					items: {
+						type: 'array',
+						items: {
+							type: 'object',
+							properties: {
+								cell: {
+									type: 'number',
+								},
+							},
+						},
+					},
+				},
+			},
+		});
+	});
 });

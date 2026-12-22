@@ -1,27 +1,6 @@
 import {DynamicObject} from '@bmoor/object';
-import {Path} from '@bmoor/path';
+import {stripList} from '@bmoor/path';
 import {DictionaryInterface, FieldInfo} from '@bmoor/schema';
-
-// one key per graphql field, a list keeps its brackets: a.items[].b => a, items[], b
-export function pathToKeys(path: string): string[] {
-	const rtn: string[] = [];
-
-	for (const link of new Path(path).getChain()) {
-		if (link.reference) {
-			rtn.push(link.reference);
-		}
-
-		if (link.type === 'array') {
-			rtn[rtn.length - 1] += '[]';
-		}
-	}
-
-	return rtn;
-}
-
-export function stripList(key: string): string {
-	return key.replace(/(\[\])+$/, '');
-}
 
 // the scalars graphql knows on its own, anything else has to be declared in the document
 const BUILT_IN = ['ID', 'String', 'Int', 'Float', 'Boolean'];

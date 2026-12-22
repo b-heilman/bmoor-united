@@ -8,6 +8,27 @@ import type {
 
 import {Path} from './path.ts';
 
+// one key per property, a list keeps its brackets: a.items[].b => a, items[], b
+export function pathToKeys(path: string): string[] {
+	const rtn: string[] = [];
+
+	for (const link of new Path(path).getChain()) {
+		if (link.reference) {
+			rtn.push(link.reference);
+		}
+
+		if (link.type === 'array') {
+			rtn[rtn.length - 1] += '[]';
+		}
+	}
+
+	return rtn;
+}
+
+export function stripList(key: string): string {
+	return key.replace(/(\[\])+$/, '');
+}
+
 function connectPath(key: string, next: string = null): string {
 	if (next) {
 		if (next[0] === '[') {

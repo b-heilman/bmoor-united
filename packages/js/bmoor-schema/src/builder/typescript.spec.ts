@@ -55,7 +55,7 @@ describe('@bmoor/schema :: BuilderTypescript', function () {
 		);
 	});
 
-	xit('should properly generate a json schema', function () {
+	it('should write mounts as the schema they hold', function () {
 		env.addSchema(
 			new Schema({
 				reference: 's-1',
@@ -237,5 +237,62 @@ describe('@bmoor/schema :: BuilderTypescript', function () {
 				drei?: number
 			}`.replace(/\s/g, ''),
 		);
+	});
+
+	it('should write lists', function () {
+		const schema = new Schema({
+			reference: 's-1',
+			info: {
+				name: {
+					type: 'string',
+				},
+				tags: {
+					type: 'string',
+					isMany: true,
+					need: FieldNeed.nullable,
+				},
+				labels: {
+					type: 'string',
+					need: FieldNeed.optional,
+				},
+				cell: {
+					type: 'number',
+				},
+			},
+			structure: [
+				{
+					path: 'items[].info.name',
+					ref: 'name',
+				},
+				{
+					path: 'items[].tags',
+					ref: 'tags',
+				},
+				{
+					path: 'labels[]',
+					ref: 'labels',
+				},
+				{
+					path: 'grid[][].cell',
+					ref: 'cell',
+				},
+			],
+		});
+
+		expect(generateTypescript(env, schema)).to.equal(`interface s1 {
+	items: s1Items[]
+	labels?: string[]
+	grid: s1Grid[][]
+}
+interface s1Items {
+	info: s1ItemsInfo
+	tags: string[]|null
+}
+interface s1ItemsInfo {
+	name: string
+}
+interface s1Grid {
+	cell: number
+}`);
 	});
 });

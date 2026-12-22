@@ -695,4 +695,218 @@ describe('@bmoor/schema :: Validator', function () {
 			]);
 		});
 	});
+
+	describe('validateSchema - lists', function () {
+		let dict: Dictionary<TypingAlias>;
+
+		beforeEach(function () {
+			dict = new Dictionary<TypingAlias>(types);
+
+			dict.addSchema(
+				new Schema({
+					reference: 'child',
+					info: {
+						name: {
+							type: 'string',
+							need: FieldNeed.required,
+						},
+					},
+					structure: {
+						name: 'name',
+					},
+				}),
+			);
+
+			dict.addSchema(
+				new Schema({
+					reference: 'parent',
+					info: {
+						name: {
+							type: 'string',
+							need: FieldNeed.required,
+						},
+						tags: {
+							type: 'string',
+							isMany: true,
+						},
+						size: {
+							type: 'number',
+						},
+						labels: {
+							type: 'string',
+							need: FieldNeed.required,
+						},
+						favorite: {
+							type: 'object',
+						},
+					},
+					structure: [
+						{
+							path: 'items[].name',
+							ref: 'name',
+						},
+						{
+							path: 'items[].tags',
+							ref: 'tags',
+						},
+						{
+							path: 'items[].parts[].size',
+							ref: 'size',
+						},
+						{
+							path: 'labels[]',
+							ref: 'labels',
+						},
+						{
+							path: 'items[].favorite',
+							ref: 'favorite',
+						},
+					],
+					relationships: [
+						{
+							reference: 'favorite',
+							type: 'toOne',
+							mount: 'favorite',
+							fields: ['name'],
+							other: 'child',
+							otherFields: ['name'],
+						},
+					],
+				}),
+			);
+
+			validator.setDictionary(dict);
+		});
+
+		it('should pass valid lists', async function () {
+			const res = await validator.validateSchema(
+				dict.getSchema('parent'),
+				{
+					items: [
+						{
+							name: 'a',
+							tags: ['b', 'c'],
+							parts: [
+								{
+									size: 1,
+								},
+							],
+							favorite: {
+								name: 'd',
+							},
+						},
+						{
+							name: 'e',
+						},
+					],
+					labels: ['f'],
+				},
+			);
+
+			expect(res).to.deep.equal([]);
+		});
+
+		it('should name the item each error is on', async function () {
+			const res = await validator.validateSchema(
+				dict.getSchema('parent'),
+				{
+					items: [
+						{
+							name: 'a',
+							tags: 'b',
+							favorite: {},
+						},
+						{
+							parts: [
+								{
+									size: 1,
+								},
+								{
+									size: 'c',
+								},
+							],
+						},
+						null,
+					],
+					labels: [1],
+				},
+			);
+
+			expect(res).to.deep.equal([
+				{
+					field: 'items[1].name',
+					error: 'is required',
+				},
+				{
+					field: 'items[2].name',
+					error: 'is required',
+				},
+				{
+					field: 'items[0].tags',
+					error: 'expected array',
+				},
+				{
+					field: 'items[1].parts[1].size',
+					error: 'is not a number',
+				},
+				{
+					field: 'labels',
+					error: 'is not a string',
+				},
+				{
+					field: 'items[0].favorite.name',
+					error: 'is required',
+				},
+			]);
+		});
+
+		it('should only check items that exist', async function () {
+			const res = await validator.validateSchema(
+				dict.getSchema('parent'),
+				{},
+			);
+
+			expect(res).to.deep.equal([
+				{
+					field: 'labels',
+					error: 'is required',
+				},
+			]);
+		});
+
+		it('should report something else in place of a list once', async function () {
+			const res = await validator.validateSchema(
+				dict.getSchema('parent'),
+				{
+					items: 'a',
+					labels: ['b'],
+				},
+			);
+
+			expect(res).to.deep.equal([
+				{
+					field: 'items',
+					error: 'expected array',
+				},
+			]);
+		});
+
+		it('should return the first error from validateField', async function () {
+			const res = await validator.validateField(
+				{
+					items: [
+						{
+							name: 'a',
+						},
+						{
+							name: 1,
+						},
+					],
+				},
+				dict.getSchema('parent').getField('name'),
+			);
+
+			expect(res).to.equal('is not a string');
+		});
+	});
 });

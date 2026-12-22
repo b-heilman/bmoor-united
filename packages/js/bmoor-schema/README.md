@@ -120,7 +120,9 @@ generateTypescript(dict, post);
 
 `addSchema` throws if a field's type isn't in the typing, so add your own with
 `types.addType(...)` before the schemas that use them. A list is `isMany: true` on the
-item's type, there's no array type.
+item's type (or a path ending in `[]`), there's no array type. For a list of objects, put
+the `[]` in the path of each field (`items[].name`): every item is checked on its own, and
+errors name it (`items[1].name`).
 
 A synthetic schema borrows fields, so the same rules apply to a partial object:
 

@@ -1,8 +1,10 @@
 import {DynamicObject, set} from '@bmoor/object';
+import {stripList} from '@bmoor/path';
 import {toCamelCase} from '@bmoor/string';
 
 import type {DictionaryInterface} from '../dictionary.interface.ts';
 import {FieldNeed} from '../field.interface.ts';
+import {fieldToKeys} from '../methods.ts';
 import type {SchemaInterface} from '../schema.interface.ts';
 
 export function dictToTypescript(
@@ -14,10 +16,11 @@ export function dictToTypescript(
 
 	for (const [key, value] of Object.entries(root)) {
 		if (typeof value === 'object') {
-			const child = toCamelCase(namespace + '_' + key);
+			const name = stripList(key);
+			const child = toCamelCase(namespace + '_' + name);
 
 			children.push(dictToTypescript(value, child));
-			schema.push(key + ': ' + child);
+			schema.push(name + ': ' + child + key.slice(name.length));
 		} else {
 			schema.push(key + ': ' + value);
 		}
@@ -51,12 +54,18 @@ export function generateTypescript(
 			type = env.getTyping().getType(field.getType()).alias.typescript;
 		}
 
+		const keys = fieldToKeys(field);
+		const last = keys.length - 1;
+		const name = stripList(keys[last]);
+
+		const list = keys[last].slice(name.length);
+
+		keys[last] = name + (info.need === FieldNeed.optional ? '?' : '');
+
 		set(
 			root,
-			field.getPath() + (info.need === FieldNeed.optional ? '?' : ''),
-			type +
-				(info.isMany ? '[]' : '') +
-				(info.need === FieldNeed.nullable ? '|null' : ''),
+			keys,
+			type + list + (info.need === FieldNeed.nullable ? '|null' : ''),
 		);
 	}
 

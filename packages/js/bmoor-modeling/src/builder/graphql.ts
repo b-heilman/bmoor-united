@@ -1,4 +1,5 @@
 import {DynamicObject, set} from '@bmoor/object';
+import {pathToKeys, stripList} from '@bmoor/path';
 import {
 	FieldInterface,
 	FieldNeed,
@@ -8,13 +9,7 @@ import {
 } from '@bmoor/schema';
 
 import type {EnvironmentContextInterface} from '../environment/context.interface.ts';
-import {
-	dictToGraphql,
-	pathToKeys,
-	stripList,
-	trackScalar,
-	wrapMany,
-} from '../methods.ts';
+import {dictToGraphql, trackScalar, wrapMany} from '../methods.ts';
 import {Model} from '../model.ts';
 import {ModelField} from '../model/field.ts';
 

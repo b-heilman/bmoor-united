@@ -1,7 +1,9 @@
 import {DynamicObject} from '@bmoor/object';
+import {Path} from '@bmoor/path';
 
 import {DictionaryInterface} from './dictionary.interface.ts';
 import {FieldInterface, FieldNeed} from './field.interface.ts';
+import type {RelationshipJSON} from './relationship.interface.ts';
 import {SchemaInterface} from './schema.interface.ts';
 import type {
 	SchemaValidationError,
@@ -10,6 +12,74 @@ import type {
 	ValidationReference,
 } from './validation.interface.ts';
 import type {ValidatorInterface} from './validator.interface.ts';
+
+// one value to check, and the exact path it was found at
+interface Located {
+	path: string;
+	value?: unknown;
+	error?: string;
+}
+
+const paths: Map<string, Path> = new Map();
+
+function readPath(root: unknown, path: string): unknown {
+	let reader = paths.get(path);
+	if (!reader) {
+		reader = new Path(path);
+		paths.set(path, reader);
+	}
+
+	return reader.read(<DynamicObject>root);
+}
+
+// chunks are the path split on [], every item of a list gets located on its own
+function locate(
+	root: unknown,
+	[chunk, ...rest]: string[],
+	prefix: string,
+): Located[] {
+	const path = prefix + chunk;
+
+	let value = root;
+	if (chunk) {
+		value = readPath(root, chunk.replace(/^\./, ''));
+	}
+
+	if (!rest.length) {
+		return [
+			{
+				path,
+				value,
+			},
+		];
+	} else if (value === null || value === undefined) {
+		// no list means no items to check
+		return [];
+	} else if (!Array.isArray(value)) {
+		return [
+			{
+				path,
+				error: 'expected array',
+			},
+		];
+	} else {
+		return value.flatMap((item, i) =>
+			locate(item, rest, path + '[' + i + ']'),
+		);
+	}
+}
+
+// tags[] is the list itself, the same as tags with isMany
+function locateField(
+	field: FieldInterface,
+	obj: DynamicObject,
+): Located[] {
+	return locate(obj, field.getPath().replace(/\[\]$/, '').split('[]'), '');
+}
+
+function isList(field: FieldInterface): boolean {
+	return field.getInfo().isMany || field.getPath().endsWith('[]');
+}
 
 export class Validator implements ValidatorInterface {
 	env: DictionaryInterface;
@@ -45,37 +115,30 @@ export class Validator implements ValidatorInterface {
 		}
 	}
 
-	async validateField(
-		obj: DynamicObject,
+	async validateValue(
 		field: FieldInterface,
+		input: unknown,
 	): Promise<ValidationError> {
-		const types = this.env.getTyping();
-		const type = types.getType(field.getType());
+		const info = field.getInfo();
+		const type = this.env.getTyping().getType(field.getType());
 
-		if (field.getInfo().computed) {
-			// computed fields take no input, so there's nothing to check
-			return null;
-		} else if (!type) {
-			return 'is an unknown type';
+		let rtn = null;
+		if (!type) {
+			rtn = 'is an unknown type';
 		} else {
-			const input = field.read(obj);
-			const toTest = type.info.validations;
-			const info = field.getInfo();
-			const c = toTest.length;
-
-			let rtn = null;
-			let testing;
+			let testing = [input];
 			// a missing value is checked against need below, many or not
-			if (info.isMany && input !== null && input !== undefined) {
-				if (!Array.isArray(input)) {
-					return 'expected array';
-				} else {
+			if (isList(field) && input !== null && input !== undefined) {
+				if (Array.isArray(input)) {
 					testing = input;
+				} else {
+					testing = [];
+					rtn = 'expected array';
 				}
-			} else {
-				testing = [input];
 			}
 
+			const toTest = type.info.validations;
+			const c = toTest.length;
 			for (let j = 0, co = testing.length; j < co && rtn === null; j++) {
 				const value = testing[j];
 
@@ -96,9 +159,82 @@ export class Validator implements ValidatorInterface {
 					}
 				}
 			}
-
-			return rtn;
 		}
+
+		return rtn;
+	}
+
+	// the first thing wrong with the field, validateSchema says which item it was
+	async validateField(
+		obj: DynamicObject,
+		field: FieldInterface,
+	): Promise<ValidationError> {
+		let rtn = null;
+
+		// computed fields take no input, so there's nothing to check
+		if (!field.getInfo().computed) {
+			for (const {value, error} of locateField(field, obj)) {
+				if (rtn === null) {
+					rtn = error || (await this.validateValue(field, value));
+				}
+			}
+		}
+
+		return rtn;
+	}
+
+	async validateMount(
+		relationship: RelationshipJSON,
+		mounted: unknown,
+		path: string,
+	): Promise<SchemaValidationError[]> {
+		const other = this.env.getSchema(relationship.other);
+
+		let rtn = [];
+		if (relationship.type === 'toOne') {
+			rtn = await this.validateNested(other, <DynamicObject>mounted, path);
+		} else if (!Array.isArray(mounted)) {
+			rtn = [
+				{
+					field: path,
+					error: 'toMany implies array, but none received',
+				},
+			];
+		} else {
+			const nested = await Promise.all(
+				mounted.map((item, i) =>
+					this.validateNested(other, item, path + '[' + i + ']'),
+				),
+			);
+
+			rtn = nested.flat();
+		}
+
+		return rtn;
+	}
+
+	async validateLocated(
+		field: FieldInterface,
+		relationship: RelationshipJSON,
+		value: unknown,
+		path: string,
+	): Promise<SchemaValidationError[]> {
+		const error = await this.validateValue(field, value);
+
+		let rtn = [];
+		if (error) {
+			rtn = [
+				{
+					field: path,
+					error,
+				},
+			];
+		} else if (relationship && value !== null && value !== undefined) {
+			// a mount with no data already got checked against need above
+			rtn = await this.validateMount(relationship, value, path);
+		}
+
+		return rtn;
 	}
 
 	// prefix is the path of the mount this schema sits under, so nested errors name the full path
@@ -107,61 +243,45 @@ export class Validator implements ValidatorInterface {
 		obj: DynamicObject,
 		prefix: string,
 	): Promise<SchemaValidationError[]> {
-		const results = await Promise.all(
-			schema
-				.getFields()
-				.map(async (field): Promise<SchemaValidationError[]> => {
-					const error = await this.validateField(obj, field);
-					const relationship = schema.getMountRelationship(
-						field.getReference(),
-					);
+		// validations can be slow, so they all run together
+		const running: (
+			| SchemaValidationError[]
+			| Promise<SchemaValidationError[]>
+		)[] = [];
+		const badLists = new Set<string>();
 
-					let path = field.getPath();
+		for (const field of schema.getFields()) {
+			// computed fields take no input, so there's nothing to check
+			if (!field.getInfo().computed) {
+				const relationship = schema.getMountRelationship(
+					field.getReference(),
+				);
+
+				for (const {path, value, error} of locateField(field, obj)) {
+					let fullPath = path;
 					if (prefix) {
-						path = prefix + '.' + path;
+						fullPath = prefix + '.' + path;
 					}
 
-					let rtn = [];
-					if (error) {
-						rtn = [
+					if (!error) {
+						running.push(
+							this.validateLocated(field, relationship, value, fullPath),
+						);
+					} else if (!badLists.has(path)) {
+						// every field under the list runs into this, but it's only one error
+						badLists.add(path);
+						running.push([
 							{
-								field: path,
+								field: fullPath,
 								error,
 							},
-						];
-					} else if (relationship) {
-						const mounted = field.read(obj);
-
-						// a mount with no data already got checked against need above
-						if (mounted !== null && mounted !== undefined) {
-							const other = this.env.getSchema(relationship.other);
-
-							if (relationship.type === 'toOne') {
-								rtn = await this.validateNested(other, mounted, path);
-							} else if (!Array.isArray(mounted)) {
-								rtn = [
-									{
-										field: path,
-										error: 'toMany implies array, but none received',
-									},
-								];
-							} else {
-								const nested = await Promise.all(
-									mounted.map((item, i) =>
-										this.validateNested(other, item, path + '[' + i + ']'),
-									),
-								);
-
-								rtn = nested.flat();
-							}
-						}
+						]);
 					}
+				}
+			}
+		}
 
-					return rtn;
-				}),
-		);
-
-		return results.flat();
+		return (await Promise.all(running)).flat();
 	}
 
 	async validateSchema(
