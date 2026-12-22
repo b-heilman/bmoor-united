@@ -1,21 +1,66 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
-import {mean as calcMean, sum as calcSum, reduce} from '@bmoor/compute';
+import {
+	DatumAcross,
+	DatumCompute,
+	DatumRange,
+	DatumRanker,
+	mean as calcMean,
+	sum as calcSum,
+} from '@bmoor/compute';
 import {Context} from '@bmoor/context';
 import {
-	DimensionalDatumOffset as Accessor,
-	DimensionalExecutor,
-	DimensionalDatumProcessor as Processor,
-	DimensionalDatumRanker as Ranker,
+	GraphCompute,
+	GraphExecutor,
 	load,
 } from '@bmoor/graph-compute';
+import type {GraphComputeSelector} from '@bmoor/graph-compute';
+
+type TeamDatum = ReturnType<GraphCompute['getDatum']>;
+
+class Across<RequirementT> extends DatumAcross<
+	number,
+	RequirementT,
+	TeamDatum,
+	GraphComputeSelector,
+	GraphCompute
+> {}
+
+class Compute<RequirementT> extends DatumCompute<
+	number,
+	RequirementT,
+	TeamDatum,
+	GraphComputeSelector,
+	GraphCompute
+> {}
+
+class Range<RequirementT> extends DatumRange<
+	number,
+	RequirementT,
+	TeamDatum,
+	GraphComputeSelector,
+	GraphCompute
+> {}
+
+class Ranker<RequirementT> extends DatumRanker<
+	RequirementT,
+	TeamDatum,
+	GraphComputeSelector,
+	GraphCompute
+> {}
+
+type Calculation =
+	| Across<{sum: number}>
+	| Compute<{value: number}>
+	| Compute<{ours: number; theirs: number}>
+	| Range<{mean: number}>;
 
 const ctx = new Context({});
 export const graph = load(
 	ctx,
 	JSON.parse(
-		fs.readFileSync(path.join(__dirname, `../data/graph.json`), {
+		fs.readFileSync(path.join(import.meta.dirname, `../data/graph.json`), {
 			encoding: 'utf-8',
 		}),
 	),
@@ -29,145 +74,163 @@ console.log(
 	(<GraphDatum>graph.select(graph.getInterval('2023-12'), {reference: 'PHI:off'})[0]).node
 );
 */
-export const executor = new DimensionalExecutor(graph);
+export const executor = new GraphExecutor(graph);
 
-function buildTeamCalcs(
-	baseLabel: string,
-	field: string
-){
-	const off = new Processor('off-'+baseLabel, calcSum, [
+// the week before, a positive offset goes back in time
+function buildLast(baseLabel: string, value: Calculation) {
+	return new Compute<{value: number}>(
+		baseLabel + '-last',
 		{
-			input: new Accessor({
-				value: field,
-			}),
+			value,
+		},
+		{
+			offset: 1,
+			reducer: (data) => data.value,
+		},
+	);
+}
+
+function buildTeamCalcs(baseLabel: string, field: string) {
+	const off = new Across<{sum: number}>(
+		'off-' + baseLabel,
+		{
+			sum: field,
+		},
+		{
 			select: {
 				assume: 'team',
 				type: 'player',
 			},
+			reducer: calcSum,
 		},
-	]);
-
-	const offLast = new Processor(
-		'off-'+baseLabel+'-last',
-		(d: number) => d,
-		[
-			{
-				offset: -1,
-				input: off,
-			},
-		],
 	);
 
-	const def = new Processor('def-'+baseLabel, (v) => v[0], [
+	// what a defense allowed is what the other offense did
+	const def = new Compute<{value: number}>(
+		'def-' + baseLabel,
 		{
-			input: off,
+			value: off,
+		},
+		{
 			select: {
 				assume: 'defense',
 				edge: 'against',
 			},
+			reducer: (data) => data.value,
 		},
-	]);
-
-	const defLast = new Processor(
-		'def-'+baseLabel+'-last',
-		(d: number) => d,
-		[
-			{
-				offset: -1,
-				input: def,
-			},
-		],
 	);
 
 	return {
 		off,
-		offLast,
+		offLast: buildLast('off-' + baseLabel, off),
 		def,
-		defLast
+		defLast: buildLast('def-' + baseLabel, def),
 	};
 }
 
 function buildTeamStats(
-	baseLabel: string, 
-	input: Processor,
-	range: number = 5, 
-	bucketsCount: number = 6
-){	
-	const mean = new Processor(baseLabel+'-mean', calcMean, [
+	baseLabel: string,
+	input: Calculation,
+	range: number = 5,
+	bucketsCount: number = 6,
+) {
+	const mean = new Range<{mean: number}>(
+		baseLabel + '-mean',
 		{
-			input,
-			range,
+			mean: input,
 		},
-	]);
+		{
+			range,
+			reducer: calcMean,
+		},
+	);
 
-	const rank = new Ranker(
-		baseLabel+'-rank',
+	const rank = new Ranker<{value: number}>(
+		baseLabel + '-rank',
+		{
+			value: mean,
+		},
 		{
 			bucketsCount,
 			select: {
-				global: true,
+				root: true,
 				type: 'team',
 			},
+			reducer: (data) => data.value,
 		},
-		(input: number) => input,
-		[{input: mean}],
 	);
 
 	return {
 		mean,
-		rank
+		rank,
 	};
 }
 
 function buildBeatCalc(
-	baseLabel: string, 
-	ours: Processor, 
-	theirs: Processor, 
-){
-	const calc = new Processor(
-		baseLabel,
-		(
-			[ours]: {value: number;}[],
-			[theirs]: {value}[],
-		) => {
-			return ours.value - theirs.value;
+	baseLabel: string,
+	ours: Calculation,
+	theirs: Calculation,
+) {
+	const opponent = new Compute<{value: number}>(
+		baseLabel + '-opponent',
+		{
+			value: theirs,
 		},
-		[
-			{
-				input: new Accessor({
-					value: ours
-				}),
-				select: {
-					assume: 'team'
-				},
+		{
+			select: {
+				assume: 'team',
+				edge: 'opponent',
 			},
-			{
-				input: new Accessor({
-					value: theirs
-				}),
-				select: {
-					assume: 'team',
-					edge: 'opponent'
-				},
-			},
-		],
+			reducer: (data) => data.value,
+		},
 	);
 
-	const last = new Processor(
-		baseLabel+'-last',
-		(d: number) => d,
-		[
-			{
-				offset: -1,
-				input: calc,
+	const calc = new Compute<{ours: number; theirs: number}>(
+		baseLabel,
+		{
+			ours,
+			theirs: opponent,
+		},
+		{
+			select: {
+				assume: 'team',
 			},
-		],
+			reducer: (data) => data.ours - data.theirs,
+		},
 	);
 
 	return {
 		calc,
-		last
+		last: buildLast(baseLabel, calc),
 	};
+}
+
+// how many of the 5 games before this one match
+function buildGameCount(
+	baseLabel: string,
+	matches: (win: number) => boolean,
+) {
+	const current = new Range<{win: number}>(
+		baseLabel + '-current',
+		{
+			win: 'win',
+		},
+		{
+			range: 5,
+			reducer: (games) => games.filter((game) => matches(game.win)).length,
+		},
+	);
+
+	return new Compute<{value: number}>(
+		baseLabel,
+		{
+			value: current,
+		},
+		{
+			offset: 1,
+			reducer: (data) => data.value,
+		},
+	);
 }
 
 export const {
@@ -307,17 +370,17 @@ export const {
 export const {
 	mean: offPassBeatMean5, 
 	rank: offPassBeatRank5
-} = buildTeamStats('off-pass-beat-5', offRushBeat5, 5);
+} = buildTeamStats('off-pass-beat-5', offPassBeat5, 5);
 
 export const {
 	mean: offPassBeatMean3, 
 	rank: offPassBeatRank3
-} = buildTeamStats('off-pass-beat-3', offRushBeat5, 3);
+} = buildTeamStats('off-pass-beat-3', offPassBeat3, 3);
 
 export const {
 	mean: offPassBeatMean2, 
 	rank: offPassBeatRank2
-} = buildTeamStats('off-pass-beat-2', offRushBeat2, 2);
+} = buildTeamStats('off-pass-beat-2', offPassBeat2, 2);
 
 export const {
 	mean: offRushBeatMean5, 
@@ -327,7 +390,7 @@ export const {
 export const {
 	mean: offRushBeatMean3, 
 	rank: offRushBeatRank3
-} = buildTeamStats('off-rush-beat-3', offRushBeat5, 3);
+} = buildTeamStats('off-rush-beat-3', offRushBeat3, 3);
 
 export const {
 	mean: offRushBeatMean2, 
@@ -337,17 +400,17 @@ export const {
 export const {
 	mean: defPassBeatMean5, 
 	rank: defPassBeatRank5
-} = buildTeamStats('def-pass-beat-5', defRushBeat5, 5);
+} = buildTeamStats('def-pass-beat-5', defPassBeat5, 5);
 
 export const {
 	mean: defPassBeatMean3, 
 	rank: defPassBeatRank3
-} = buildTeamStats('def-pass-beat-3', defRushBeat5, 3);
+} = buildTeamStats('def-pass-beat-3', defPassBeat3, 3);
 
 export const {
 	mean: defPassBeatMean2, 
 	rank: defPassBeatRank2
-} = buildTeamStats('def-pass-beat-2', defRushBeat2, 2);
+} = buildTeamStats('def-pass-beat-2', defPassBeat2, 2);
 
 export const {
 	mean: defRushBeatMean5, 
@@ -357,38 +420,16 @@ export const {
 export const {
 	mean: defRushBeatMean3, 
 	rank: defRushBeatRank3
-} = buildTeamStats('def-rush-beat-3', defRushBeat5, 3);
+} = buildTeamStats('def-rush-beat-3', defRushBeat3, 3);
 
 export const {
 	mean: defRushBeatMean2, 
 	rank: defRushBeatRank2
 } = buildTeamStats('def-rush-beat-2', defRushBeat2, 2);
 
-export const wins = new Processor('team-wins', reduce((agg, cur) => cur ? agg+1 : agg), [
-	{
-		input: new Accessor({
-			value: 'win',
-		}),
-		offset: -1,
-		range: 5,
-		select: {
-			assume: 'team'
-		},
-	},
-]);
+export const wins = buildGameCount('team-wins', (win) => !!win);
 
-export const losses = new Processor('team-losses', reduce((agg, cur) => !cur ? agg+1 : agg), [
-	{
-		input: new Accessor({
-			value: 'win',
-		}),
-		offset: -1,
-		range: 5,
-		select: {
-			assume: 'team'
-		},
-	},
-]);
+export const losses = buildGameCount('team-losses', (win) => !win);
 
 /**** 
  * Old calculations from first pass, might want to reuse

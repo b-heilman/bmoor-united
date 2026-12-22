@@ -1,11 +1,7 @@
-- [ ] Add partion to events
-  - [ ] Allow nodes to have features by partition
-    - [ ] features for priors
-    - [ ] features for rankings
-  - [ ] ? Can I improve calculations for timestamp so I don't need to recalculate
+- [x] Partitions: these are intervals now, one section per interval
+  - [x] nodes have their own features in each one, for priors and rankings too
+- [x] Actors: these are nodes, a player under a team has event features per interval
+- [x] Don't recalculate a value many datums need at the same time
 - [ ] ? How do I set new features between seasons
   - [ ] ? Can I merge the seasons, and add a weight modifier for between seasons that is essentially season priors
 - [ ] ? Is array of object or object or arrays more efficient for dataframe ouput
-- [ ] Add actors that can have features
-  - [ ] calculate actor features by partition
-  - [ ] caculate features for node using actors for a partition

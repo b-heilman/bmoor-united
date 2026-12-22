@@ -1,5 +1,5 @@
 import * as fs from 'fs';
-import * as parquet from 'parquetjs-lite';
+import parquet from 'parquetjs-lite';
 import * as path from 'path';
 
 import {Context} from '@bmoor/context';
@@ -10,7 +10,7 @@ import {
 	dump,
 } from '@bmoor/graph-compute';
 
-import {TeamStats} from './convert.interface';
+import type {TeamStats} from './convert.interface.ts';
 
 const playerStats = [
 	'passCmp',
@@ -108,7 +108,8 @@ async function run() {
 		generateInterval: function (dict: {season: string; week: string}) {
 			const interval = new Interval(
 				`${dict.season}-${dict.week}`,
-				parseInt(`${dict.season}${dict.week}`),
+				// don't count on the week being padded
+				Number(dict.season) * 100 + Number(dict.week),
 			);
 
 			return interval;
@@ -212,7 +213,7 @@ async function run() {
 	});
 
 	const reader = await parquet.ParquetReader.openFile(
-		path.join(__dirname, '../cache/players.parquet'),
+		path.join(import.meta.dirname, '../cache/players.parquet'),
 	);
 
 	// TODO: do this with a stream...
@@ -269,13 +270,13 @@ async function run() {
 		playerLoader.loadDimensionalJSON(ctx, graph, rows);
 
 		/*
-        const dir = path.join(__dirname, `../data/seasons`);
+        const dir = path.join(import.meta.dirname, `../data/seasons`);
         if (!fs.existsSync(dir)){
             fs.mkdirSync(dir);
         }
         */
 		fs.writeFileSync(
-			path.join(__dirname, `../data/graph.json`),
+			path.join(import.meta.dirname, `../data/graph.json`),
 			JSON.stringify(dump(graph), null, 2),
 			{encoding: 'utf-8'},
 		);

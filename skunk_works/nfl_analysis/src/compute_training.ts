@@ -3,12 +3,12 @@ import * as path from 'path';
 
 import {
 	calculateCompare,
+	createView,
 	defenseProperties,
 	offenseProperties,
 	teamProperties,
-} from './compute';
-import {graph} from './features';
-import { GraphView } from '@bmoor/graph';
+} from './compute.ts';
+import {graph} from './features.ts';
 
 const stats = {
 	offense: Object.keys(offenseProperties),
@@ -55,21 +55,12 @@ async function createTraining(intervals) {
 
 	for (const interval of intervals) {
 		console.log('interval >', interval);
-		const weekGraph = graph.getGraph(interval);
+		const weekGraph = graph.getSection(interval);
 
 		intervalRefs.push(interval.ref);
 
 		const proc = [];
-		const view = new GraphView();
-
-		for (const ig of graph.getGraphSeries(
-            interval, 
-            graph.offsetInterval(interval, -5)
-        )){
-            view.addGraph(ig);
-        };
-
-        view.render({type:'team'});
+		const view = createView(interval);
 
 		for (const event of weekGraph.eventDex.values()) {
 			const nodes = event.getNodesByType('team');
@@ -117,7 +108,7 @@ async function createTraining(intervals) {
 	}
 
 	fs.writeFileSync(
-		path.join(__dirname, `../data/training.json`),
+		path.join(import.meta.dirname, `../data/training.json`),
 		JSON.stringify(rtn, null, 2),
 		{encoding: 'utf-8'},
 	);
@@ -141,18 +132,8 @@ async function createAnalysis(request: AnalysisRequest[]) {
 
 	for (const intervalReq of request) {
 		const interval = graph.getInterval(intervalReq.interval);
-		const view = new GraphView();
+		const view = createView(interval);
 		const proc = [];
-
-		for (const ig of graph.getGraphSeries(
-            interval, 
-			// TODO: this really should be positive, not negative
-            graph.offsetInterval(interval, -5)
-        )){
-            view.addGraph(ig);
-        };
-
-        view.render({type:'team'});
 
 		for (const cmp of intervalReq.compare) {
 			proc.push(
@@ -179,7 +160,7 @@ async function createAnalysis(request: AnalysisRequest[]) {
 	}
 
 	fs.writeFileSync(
-		path.join(__dirname, `../data/analysis.json`),
+		path.join(import.meta.dirname, `../data/analysis.json`),
 		JSON.stringify(rtn, null, 2),
 		{encoding: 'utf-8'},
 	);

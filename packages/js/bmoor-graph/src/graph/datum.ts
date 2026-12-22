@@ -17,7 +17,6 @@ export class GraphDatum<
 > implements GraphDatumInterface<SelectorT> {
 	node: Node;
 	graph: GraphInterface<GraphDatumInterface<SelectorT>, SelectorT>;
-	awaiting: Map<string, Promise<FeatureValue>>;
 
 	constructor(
 		node: Node,
@@ -26,7 +25,6 @@ export class GraphDatum<
 		// this.ref = node.ref;
 		this.node = node;
 		this.graph = graph;
-		this.awaiting = new Map();
 	}
 
 	getReference(): DatumReference {
@@ -67,23 +65,35 @@ export class GraphDatum<
 		// TODO: implement fake and require logic in the higher level components
 		if (generator) {
 			const mode = settings.mode || NodeValueSelector.node;
+			const awaiting = this.node.awaiting;
+			const key = mode + ':' + attr;
+
 			if (this.node.hasValue(attr, mode)) {
 				return <ResponseT>(<unknown>this.node.getValue(attr, mode));
-			} else if (this.awaiting.has(attr)) {
-				return <Promise<ResponseT>>this.awaiting.get(attr);
+			} else if (awaiting.has(key)) {
+				return <Promise<ResponseT>>awaiting.get(key);
 			} else {
-				const rtn = generator().then((val) => {
-					// TODO: Datum => write value get-foo { value: 0 } {}
-					//   that's wrong...
-					if (!settings.fake) {
-						this.awaiting.delete(attr);
-						this.node.setValue(attr, mode, val);
-					}
+				const rtn = generator().then(
+					(val) => {
+						awaiting.delete(key);
 
-					return val;
-				});
+						// TODO: Datum => write value get-foo { value: 0 } {}
+						//   that's wrong...
+						if (!settings.fake) {
+							this.node.setValue(attr, mode, val);
+						}
 
-				this.awaiting.set(attr, rtn);
+						return val;
+					},
+					(ex) => {
+						// let the next one try again
+						awaiting.delete(key);
+
+						throw ex;
+					},
+				);
+
+				awaiting.set(key, rtn);
 
 				return rtn;
 			}

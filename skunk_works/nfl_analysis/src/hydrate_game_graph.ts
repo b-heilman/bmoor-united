@@ -1,5 +1,5 @@
 import * as fs from 'fs';
-import * as parquet from 'parquetjs-lite';
+import parquet from 'parquetjs-lite';
 import * as path from 'path';
 
 import {Context} from '@bmoor/context';
@@ -10,7 +10,7 @@ import {
 	load,
 } from '@bmoor/graph-compute';
 
-import {GameStats} from './convert.interface';
+import type {GameStats} from './convert.interface.ts';
 
 // TODO: add row structure as type
 type DataRow = {
@@ -32,7 +32,8 @@ async function run() {
 		generateInterval: function (dict: DataRow) {
 			const interval = new Interval(
 				`${dict.season}-${dict.week}`,
-				parseInt(`${dict.season}${dict.week}`),
+				// don't count on the week being padded
+				Number(dict.season) * 100 + Number(dict.week),
 			);
 
 			return interval;
@@ -142,7 +143,7 @@ async function run() {
 	});
 
 	const reader = await parquet.ParquetReader.openFile(
-		path.join(__dirname, '../cache/games.parquet'),
+		path.join(import.meta.dirname, '../cache/games.parquet'),
 	);
 
 	// TODO: do this with a stream...
@@ -163,7 +164,7 @@ async function run() {
 		const graph = load(
 			ctx,
 			JSON.parse(
-				fs.readFileSync(path.join(__dirname, `../data/graph.json`), {
+				fs.readFileSync(path.join(import.meta.dirname, `../data/graph.json`), {
 					encoding: 'utf-8',
 				}),
 			),
@@ -172,7 +173,7 @@ async function run() {
 		gameLoader.loadDimensionalJSON(ctx, graph, rows);
 
 		fs.writeFileSync(
-			path.join(__dirname, `../data/graph.json`),
+			path.join(import.meta.dirname, `../data/graph.json`),
 			JSON.stringify(dump(graph), null, 2),
 			{encoding: 'utf-8'},
 		);

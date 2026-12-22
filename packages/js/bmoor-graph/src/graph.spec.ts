@@ -386,6 +386,38 @@ describe('@bmoor/graph', function () {
 		});
 	});
 
+	describe('Graph::select - reuse', function () {
+		it('should not change the selector', function () {
+			const graph = new Graph((node) => new GraphDatum(node, graph));
+			graph.addNode(new Node('team-1', 'team'));
+			graph.addNode(new Node('team-2', 'team'));
+
+			const selector = {
+				root: true,
+				type: 'team',
+			};
+			const datum = graph.getDatum('team-1');
+
+			graph.select(datum, selector);
+			const res = graph.select(datum, selector);
+
+			expect(res.map((d) => d.getReference())).to.deep.equal([
+				'team-1',
+				'team-2',
+			]);
+		});
+
+		it('should be empty for a type the graph does not have', function () {
+			const graph = new Graph((node) => new GraphDatum(node, graph));
+
+			const res = graph.select(null, {
+				type: 'team',
+			});
+
+			expect(res).to.deep.equal([]);
+		});
+	});
+
 	describe('Graph::getEventFeatures', function () {
 		const ctx = new Context({});
 		const graph = load(

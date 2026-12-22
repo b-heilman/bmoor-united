@@ -133,7 +133,7 @@ export class Graph<
 
 		if (datum == null) {
 			if (selector.type) {
-				res = this.types.get(selector.type);
+				res = this.types.get(selector.type) || [];
 				select = Object.assign({}, selector, {type: null}); // so it doesn't run again
 			} else {
 				res = [this.root];
@@ -141,7 +141,8 @@ export class Graph<
 		} else {
 			if (selector.root) {
 				res = [this.root];
-				selector.root = null; // clear so when you call the root you don't get a loop
+				// a copy, the selector gets reused for other datums
+				select = Object.assign({}, selector, {root: null});
 			} else {
 				res = [datum.node];
 			}

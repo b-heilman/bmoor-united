@@ -35,6 +35,8 @@ export class Node implements NodeInterface {
 	type: NodeType;
 	events: Map<EventReference, EventInterface>;
 	features: Features;
+	// values being calculated, kept here since many datums can point at one node
+	awaiting: Map<string, Promise<FeatureValue>>;
 	parent?: Node;
 	children: Map<NodeType, Node[]>;
 	edges: Map<NodeEdgeLabel, Map<NodeReference, Node>>;
@@ -53,6 +55,7 @@ export class Node implements NodeInterface {
 		this.children = new Map();
 		this.metadata = new Map();
 		this.features = new Features();
+		this.awaiting = new Map();
 
 		if (settings) {
 			if (settings.features) {

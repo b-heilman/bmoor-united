@@ -1,10 +1,16 @@
 import {expect} from 'chai';
 
+import {DatumOffset, DatumRange, mean} from '@bmoor/compute';
 import {Context} from '@bmoor/context';
 
+import type {GraphComputeDatumInterface} from './datum.interface.ts';
+import {GraphExecutor} from './executor.ts';
+import type {GraphComputeSelector} from './graph.interface.ts';
 import {NodeValueSelector} from './graph.interface.ts';
 import {GraphCompute, load} from './graph.ts';
+import {GraphComputeLoader} from './graph/loader.ts';
 import type {IntervalInterface} from './interval.interface.ts';
+import {Interval} from './interval.ts';
 
 describe('@bmoor/graph-compute::graph', function () {
 	const schema = {
@@ -455,6 +461,138 @@ describe('@bmoor/graph-compute::graph', function () {
 		});
 	});
 
+	describe('::select - other intervals', function () {
+		function list(datums) {
+			return datums.map(
+				(datum) => datum.graph.interval.ref + ':' + datum.getReference(),
+			);
+		}
+
+		it('should select across every interval', function () {
+			const datum = iGraph.getDatum('team-b', i2);
+
+			const res = datum.select({
+				across: true,
+				type: 'player',
+			});
+
+			// player-4 changes teams, so it's only here for the second interval
+			expect(list(res)).to.deep.equal([
+				'd-1:player-3',
+				'd-2:player-3',
+				'd-2:player-4',
+				'd-3:player-3',
+			]);
+		});
+
+		it('should select across from the root', function () {
+			const datum = iGraph.getDatum('player-1', i2);
+
+			const res = datum.select({
+				across: true,
+				root: true,
+				type: 'team',
+			});
+
+			expect(list(res)).to.deep.equal([
+				'd-1:team-a',
+				'd-1:team-b',
+				'd-2:team-a',
+				'd-2:team-b',
+				'd-3:team-a',
+				'd-3:team-b',
+			]);
+		});
+
+		it('should skip intervals the datum is not in', function () {
+			const datum = iGraph.getDatum('player-5', i1);
+
+			const res = datum.select({
+				across: true,
+			});
+
+			expect(list(res)).to.deep.equal(['d-1:player-5', 'd-3:player-5']);
+			expect(
+				datum.select({
+					interval: i2,
+				}),
+			).to.deep.equal([]);
+		});
+
+		it('should start from the same node in the other interval', function () {
+			const datum = iGraph.getDatum('team-b', i1);
+
+			const res = datum.select({
+				interval: 'd-2',
+				type: 'player',
+			});
+
+			expect(list(res)).to.deep.equal(['d-2:player-3', 'd-2:player-4']);
+		});
+
+		it('should not change the selector', function () {
+			const datum = iGraph.getDatum('team-b', i1);
+			const selector = {
+				interval: 'd-2',
+				root: true,
+				type: 'team',
+			};
+
+			expect(list(datum.select(selector))).to.deep.equal([
+				'd-2:team-a',
+				'd-2:team-b',
+			]);
+			expect(list(datum.select(selector))).to.deep.equal([
+				'd-2:team-a',
+				'd-2:team-b',
+			]);
+		});
+	});
+
+	describe('interval order', function () {
+		it('should not depend on the order rows are loaded', function () {
+			const graph = new GraphCompute();
+			const loader = new GraphComputeLoader({
+				generateInterval: (row) =>
+					new Interval(<string>row.week, parseInt(<string>row.week)),
+			});
+
+			loader.addNodeGenerator({
+				type: 'team',
+				ref: (row) => <string>row.team,
+			});
+			loader.loadDimensionalJSON(ctx, graph, [
+				{
+					week: '3',
+					team: 'kc',
+				},
+				{
+					week: '1',
+					team: 'kc',
+				},
+			]);
+			loader.loadDimensionalJSON(ctx, graph, [
+				{
+					week: '2',
+					team: 'kc',
+				},
+			]);
+
+			const datum = graph.getDatum('kc', '3');
+			const res = graph.range(datum, 3);
+
+			expect(res.map((d) => d.graph.interval.ref)).to.deep.equal([
+				'3',
+				'2',
+				'1',
+			]);
+			expect(graph.offset(datum, 1).graph.interval.ref).to.equal('2');
+			expect(
+				graph.toJSON().intervals.map((interval) => interval.ref),
+			).to.deep.equal(['1', '2', '3']);
+		});
+	});
+
 	describe('::subSelect', function () {
 		it('should work on the node', async function () {
 			const datum = iGraph.getDatum('team-a', i2);
@@ -622,6 +760,186 @@ describe('@bmoor/graph-compute::graph', function () {
 			}
 
 			expect(failed).to.equal(false);
+		});
+	});
+
+	describe('::range', function () {
+		it('should go back past intervals the node is not in', function () {
+			const datum = iGraph.getDatum('player-5', i3);
+
+			const res = iGraph.range(datum, 2);
+
+			expect(res.map((d) => d.graph.interval.ref)).to.deep.equal([
+				'd-3',
+				'd-1',
+			]);
+		});
+
+		it('should fail if strict and the node is missing', function () {
+			const datum = iGraph.getDatum('player-5', i3);
+
+			let failed = false;
+			try {
+				iGraph.range(datum, 2, true);
+				// eslint-disable-next-line
+			} catch (ex) {
+				failed = true;
+			}
+
+			expect(failed).to.equal(true);
+		});
+	});
+
+	describe('::offset', function () {
+		it('should go back to the last interval the node is in', function () {
+			const datum = iGraph.getDatum('player-5', i3);
+
+			const res = iGraph.offset(datum, 1);
+
+			expect(res.graph.interval.ref).to.equal('d-1');
+			expect(res.getReference()).to.equal('player-5');
+		});
+
+		it('should use the earliest interval if there is nothing before', function () {
+			const graph = new GraphCompute();
+			const loader = new GraphComputeLoader({
+				generateInterval: (row) =>
+					new Interval(<string>row.week, Number(row.week)),
+			});
+
+			loader.addNodeGenerator({
+				type: 'team',
+				ref: (row) => <string>row.team,
+			});
+
+			loader.loadDimensionalJSON(new Context({}), graph, [
+				{
+					week: '1',
+					team: 'team-a',
+				},
+				{
+					week: '2',
+					team: 'team-b',
+				},
+				{
+					week: '3',
+					team: 'team-b',
+				},
+			]);
+
+			const res = graph.offset(graph.getDatum('team-b', '3'), 2);
+
+			expect(res.graph.interval.ref).to.equal('2');
+			expect(res.getReference()).to.equal('team-b');
+		});
+
+		it('should fail if strict and the node is missing', function () {
+			const datum = iGraph.getDatum('player-5', i3);
+
+			let failed = false;
+			try {
+				iGraph.offset(datum, 1, true);
+				// eslint-disable-next-line
+			} catch (ex) {
+				failed = true;
+			}
+
+			expect(failed).to.equal(true);
+		});
+	});
+
+	describe('calculating', function () {
+		it('should only calculate a shared value once', async function () {
+			let count = 0;
+
+			const passing = new DatumOffset<
+				{value: number},
+				GraphComputeDatumInterface<GraphComputeSelector>,
+				GraphComputeSelector,
+				GraphCompute
+			>(
+				'get-passing',
+				{
+					value: 'passing',
+				},
+				{
+					offset: 0,
+				},
+			);
+			const inner = new DatumRange<
+				number,
+				{mean: {value: number}},
+				GraphComputeDatumInterface<GraphComputeSelector>,
+				GraphComputeSelector,
+				GraphCompute
+			>(
+				'passing-2',
+				{
+					mean: passing,
+				},
+				{
+					range: 2,
+					offset: 0,
+					reducer: (values: {mean: {value: number}}[]) => {
+						count++;
+
+						return mean(values);
+					},
+				},
+			);
+			const outer = new DatumRange<
+				number,
+				{mean: number},
+				GraphComputeDatumInterface<GraphComputeSelector>,
+				GraphComputeSelector,
+				GraphCompute
+			>(
+				'passing-2-3',
+				{
+					mean: inner,
+				},
+				{
+					range: 3,
+					offset: 0,
+					reducer: mean,
+				},
+			);
+
+			const res = await new GraphExecutor(iGraph).calculate(
+				[
+					iGraph.getDatum('player-1', i1),
+					iGraph.getDatum('player-1', i2),
+					iGraph.getDatum('player-1', i3),
+				],
+				outer,
+			);
+
+			// 110, 115 and 125 for each week
+			expect(res).to.deep.equal([110, 112.5, 350 / 3]);
+			expect(count).to.equal(3);
+		});
+
+		it('should try again after a failure', async function () {
+			const datum = iGraph.getDatum('player-1', i1);
+
+			let failed = false;
+			try {
+				await datum.getValue(
+					'broken',
+					async () => {
+						throw new Error('not yet');
+					},
+					{},
+				);
+				// eslint-disable-next-line
+			} catch (ex) {
+				failed = true;
+			}
+
+			const res = await datum.getValue('broken', async () => 1, {});
+
+			expect(failed).to.equal(true);
+			expect(res).to.equal(1);
 		});
 	});
 });

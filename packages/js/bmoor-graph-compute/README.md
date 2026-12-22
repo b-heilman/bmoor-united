@@ -63,3 +63,20 @@ const rushAverage = new DatumRange('rush-avg-2', {mean: rush}, {range: 2, offset
 await executor.calculate([graph.getDatum('pacheco', graph.getInterval('3'))], rushAverage);
 // [110], the average of weeks 2 and 3
 ```
+
+Intervals sort by their `order` whatever order the rows load in, so make sure it sorts the
+way time does: `20239` comes before `202310`, but so does `20241`.
+
+Nodes can skip intervals, like a team on a bye. `range` and `offset` go back past the ones a
+node isn't in, unless `strict` is set, then they throw.
+
+A select can leave the datum's own interval. It starts from the same node there, and skips
+intervals that don't have it:
+
+```ts
+const pacheco = graph.getDatum('pacheco', '3');
+
+pacheco.select({interval: '1'}); // pacheco in week 1
+pacheco.select({across: true}); // pacheco in every week
+pacheco.select({across: true, root: true, type: 'team'}); // every team in every week
+```

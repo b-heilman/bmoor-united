@@ -1,9 +1,10 @@
+import {DatumReader} from '@bmoor/compute';
 import {Context} from '@bmoor/context';
-import {NodeValueSelector, GraphView} from '@bmoor/graph';
-import {DimensionalDatumOffset as Accessor, GraphCompute, Interval} from '@bmoor/graph-compute';
+import {GraphView} from '@bmoor/graph';
+import type {IntervalInterface} from '@bmoor/graph-compute';
 
 import {
-	executor,
+	graph,
 	offPassMean2,
 	offPassRank2,
 	offPassBeatMean2,
@@ -54,7 +55,7 @@ import {
 	defRushBeatRank5,
 	wins,
 	losses
-} from './features';
+} from './features.ts';
 
 export const offenseProperties = {
 	offPassMean2,
@@ -113,7 +114,7 @@ export const defenseProperties = {
 export const teamProperties = {
 	wins,
 	losses,
-    'direct': function(ctx, state: Record<string, any>, view: GraphView, fromTeam: string, toTeam: string){
+    'direct': function(ctx, state: Record<string, any>, view: View, fromTeam: string, toTeam: string){
         const paths = view.getAllPaths(fromTeam, toTeam, 5);
 		const dex = paths.reduce(
             (agg, path) => {
@@ -132,25 +133,25 @@ export const teamProperties = {
 
         return view.sumEdges(
             dex['2'],
-            (from, to) => <number>from.get('score') - <number>to.get('score'),
+            (from, to) => Number(from.get('score')) - Number(to.get('score')),
         ).reduce((agg, val) => agg + val, 0);
     },
     'offset-3': function(ctx, state, view, fromTeam, toTeam){
         return view.sumEdges(
             state.dex['3'],
-            (from, to) => <number>from.get('score') - <number>to.get('score'),
+            (from, to) => Number(from.get('score')) - Number(to.get('score')),
         ).reduce((agg, val) => agg + val, 0);
     },
     'offset-4': function(ctx, state, view, fromTeam, toTeam){
         return view.sumEdges(
             state.dex['4'],
-            (from, to) => <number>from.get('score') - <number>to.get('score'),
+            (from, to) => Number(from.get('score')) - Number(to.get('score')),
         ).reduce((agg, val) => agg + val, 0);
     },
     'offset-5': function(ctx, state, view, fromTeam, toTeam){
         return view.sumEdges(
             state.dex['5'],
-            (from, to) => <number>from.get('score') - <number>to.get('score'),
+            (from, to) => Number(from.get('score')) - Number(to.get('score')),
         ).reduce((agg, val) => agg + val, 0);
     }
 };
@@ -209,55 +210,95 @@ executor.calculate(
 });
 */
 
+type View = GraphView<any, any>;
+
+// the last six weeks, newest first
+export function createView(interval: IntervalInterface): View {
+	const view: View = new GraphView();
+	const start = graph.sections.getTagOffset(interval.ref, -5, true);
+
+	for (const section of graph.sections
+		.getBetween(interval.ref, start)
+		.values()) {
+		view.addGraph(section);
+	}
+
+	view.render({type: 'team'});
+
+	return view;
+}
+
+// either team could be on a bye, so go back to a week they both played
+function selectTeams(
+	interval: IntervalInterface,
+	team1: string,
+	team2: string,
+) {
+	let ref = interval.ref;
+
+	while (ref) {
+		const section = graph.sections.get(ref);
+
+		if (section.hasNode(team1) && section.hasNode(team2)) {
+			return [section.getDatum(team1), section.getDatum(team2)];
+		} else {
+			ref = graph.sections.getPrevTag(ref);
+		}
+	}
+
+	throw new Error(`no week with both ${team1} and ${team2}`);
+}
+
+const reader = new DatumReader<
+	Record<string, any>,
+	ReturnType<typeof graph.getDatum>,
+	typeof graph
+>(
+	'compare',
+	// all of these are calculated as of after this week's game since I removed offsets
+	Object.assign(
+		{
+			name: 'display',
+			score: 'score',
+		},
+		teamCalculated,
+		offsenseCalculated,
+		defenseCalculated,
+	),
+);
+
 export async function calculateCompare(
-    view: GraphView, 
-    interval: Interval, 
-    team1: string, 
-    team2: string
+	view: View,
+	interval: IntervalInterface,
+	team1: string,
+	team2: string,
 ) {
 	const ctx = new Context({
 		flags: {verbose: false /*, reference: 'PHI'*/},
 	});
 
-	const state = {};
-	const rtn = executor.calculate(
-		executor.env.getInterval(interval.ref),
-		// all of these are calculated as of after this week's game since I removed offsets
-		new Accessor(
-			Object.assign(
-				{
-					name: 'display',
-					score: 'score',
-				},
-				teamCalculated,
-				offsenseCalculated,
-				defenseCalculated,
-			),
-			{
-				name: NodeValueSelector.event,
-				score: NodeValueSelector.event,
-			},
-		),
-		{reference: team1, and: [{reference: team2}]},
-		ctx,
-	).then(rtn => {
-        const [team1Res, team2Res] = rtn;
+	try {
+		const state = {};
+		const rtn = await reader.process(
+			ctx,
+			graph,
+			selectTeams(interval, team1, team2),
+		);
+		const [team1Res, team2Res] = rtn;
 
-        [offenseFunctions, defenseFunctions, teamFunctions].forEach(
-            functions => {
-                for (const key in functions){
-                    team1Res[key] = functions[key](ctx, state, view, team1, team2);
-                    team2Res[key] = functions[key](ctx, state, view, team2, team1);
-                }
-            }
-        );
+		for (const functions of [
+			offenseFunctions,
+			defenseFunctions,
+			teamFunctions,
+		]) {
+			for (const key in functions) {
+				team1Res[key] = functions[key](ctx, state, view, team1, team2);
+				team2Res[key] = functions[key](ctx, state, view, team2, team1);
+			}
+		}
 
-        return rtn;
-    });
-    
-	rtn.finally(() => {
+		return rtn;
+	} finally {
 		ctx.close();
-	});
-
-	return rtn;
+	}
 }
