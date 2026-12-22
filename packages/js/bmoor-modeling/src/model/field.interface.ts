@@ -22,6 +22,7 @@ export interface ModelFieldInterface<T = any> extends FieldInterface<T> {
 	getInfo(): ModelFieldInfo;
 	getStoragePath(): string;
 	getExternalPath(): string;
+	getExternalType(): FieldType;
 	readStorage(root: DynamicObject<T>): T;
 	writeStorage(root: DynamicObject<T>, v: T);
 }

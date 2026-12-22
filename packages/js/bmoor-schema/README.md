@@ -22,7 +22,15 @@ The main pieces:
 ## Usage
 
 ```ts
-import {Dictionary, FieldNeed, Schema, SyntheticField, generateTypescript, types, validator} from '@bmoor/schema';
+import {
+	Dictionary,
+	FieldNeed,
+	Schema,
+	SyntheticField,
+	generateTypescript,
+	types,
+	validator,
+} from '@bmoor/schema';
 
 const dict = new Dictionary(types);
 
@@ -109,6 +117,10 @@ generateTypescript(dict, post);
 // 	author: author
 // }
 ```
+
+`addSchema` throws if a field's type isn't in the typing, so add your own with
+`types.addType(...)` before the schemas that use them. A list is `isMany: true` on the
+item's type, there's no array type.
 
 A synthetic schema borrows fields, so the same rules apply to a partial object:
 

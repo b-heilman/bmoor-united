@@ -75,7 +75,8 @@ describe('@bmoor/schema :: Knowledge', function () {
 						type: 'string',
 					},
 					mount: {
-						type: 'array',
+						type: 'object',
+						isMany: true,
 					},
 					parent: {
 						type: 'object',
@@ -124,6 +125,64 @@ describe('@bmoor/schema :: Knowledge', function () {
 
 		expect(ref2).to.deep.equal('s-2');
 	});
+	describe('::addSchema', function () {
+		it('should fail when a field has an unknown type', function () {
+			let failed = false;
+			try {
+				knowledge.addSchema(
+					new Schema({
+						reference: 's-4',
+						info: {
+							foo: {
+								type: 'strng',
+							},
+						},
+						structure: {
+							foo: 'foo',
+						},
+					}),
+				);
+				// eslint-disable-next-line
+			} catch (ex) {
+				failed = true;
+			}
+
+			expect(failed).to.equal(true);
+			expect(knowledge.getSchema('s-4')).to.equal(undefined);
+		});
+
+		it('should allow a type once it is added', function () {
+			const myTypes = types.clone();
+			const dict = new Dictionary(myTypes);
+
+			myTypes.addType('date', {
+				alias: {
+					json: 'string',
+					typescript: 'Date',
+					python: 'datetime',
+				},
+				info: {
+					validations: [],
+				},
+			});
+			dict.addSchema(
+				new Schema({
+					reference: 's-4',
+					info: {
+						foo: {
+							type: 'date',
+						},
+					},
+					structure: {
+						foo: 'foo',
+					},
+				}),
+			);
+
+			expect(dict.getSchema('s-4').getReference()).to.equal('s-4');
+		});
+	});
+
 	describe('::getRelationship', function () {
 		it('should resolve schemas and fields', function () {
 			const res = knowledge.getRelationship('s-3', 'parent');

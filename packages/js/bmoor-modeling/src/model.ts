@@ -1,6 +1,13 @@
+import {create} from '@bmoor/error';
 import {Mapping, MappingSettings} from '@bmoor/path';
-import {FieldReference, Schema, reduceStructure} from '@bmoor/schema';
+import {
+	FieldReference,
+	FieldType,
+	Schema,
+	reduceStructure,
+} from '@bmoor/schema';
 
+import type {ConvertFn} from './converter.interface.ts';
 import {
 	ModelExternalGenerics,
 	ModelInterface,
@@ -54,6 +61,29 @@ function runHooks(obj, model: Model, action: string) {
 	}
 }
 
+function findConverter(
+	model: Model,
+	field: ModelFieldInterface,
+	from: FieldType,
+	to: FieldType,
+): ConvertFn {
+	const fn = model.ctx.getConverter(from, to);
+
+	if (!fn) {
+		throw create('no converter between field types', {
+			code: 'BM_MODELING_NO_CONVERTER',
+			context: {
+				model: model.getReference(),
+				field: field.getReference(),
+				from,
+				to,
+			},
+		});
+	}
+
+	return fn;
+}
+
 function reduceMapings(
 	model: Model,
 	structure: Record<string, string>,
@@ -64,6 +94,18 @@ function reduceMapings(
 
 	for (const [ref, path] of Object.entries(structure)) {
 		const field = model.getField(ref);
+
+		if (!field) {
+			throw create('structure points to an unknown field', {
+				code: 'BM_MODELING_UNKNOWN_FIELD',
+				context: {
+					model: model.getReference(),
+					field: ref,
+					target,
+				},
+			});
+		}
+
 		const fieldInfo = field.getInfo();
 		const base = fieldInfo.type;
 		const other = fieldInfo[target];
@@ -71,18 +113,9 @@ function reduceMapings(
 		let fromHook = null;
 		let toHook = null;
 
-		// TODO: validate types here?
-
 		if (other !== undefined && base !== other) {
-			const fromFn = model.ctx.getConverter(other, base);
-			if (fromFn) {
-				fromHook = fromFn;
-			}
-
-			const toFn = model.ctx.getConverter(base, other);
-			if (toFn) {
-				toHook = toFn;
-			}
+			fromHook = findConverter(model, field, other, base);
+			toHook = findConverter(model, field, base, other);
 		}
 
 		from.push({
@@ -96,6 +129,24 @@ function reduceMapings(
 			to: path,
 			hook: toHook,
 		});
+	}
+
+	// converting happens in the mapping, so a type without a path would never be used
+	for (const field of model.getFields()) {
+		const ref = field.getReference();
+		const {type, [target]: other} = field.getInfo();
+
+		if (other !== undefined && type !== other && !(ref in structure)) {
+			throw create('converted field is not in the structure', {
+				code: 'BM_MODELING_UNMAPPED_TYPE',
+				context: {
+					model: model.getReference(),
+					field: ref,
+					target,
+					type: other,
+				},
+			});
+		}
 	}
 
 	return {
@@ -136,14 +187,17 @@ export class Model<
 
 		this.ctx = ctx;
 
+		// always reduced, so the types get checked even when there's nothing to map
+		const inflator = reduceMapings(this, this.externalPaths, 'external');
 		if (Object.keys(this.externalPaths).length) {
-			this.inflator = reduceMapings(this, this.externalPaths, 'external');
+			this.inflator = inflator;
 		} else {
 			this.inflator = null;
 		}
 
+		const deflator = reduceMapings(this, this.storagePaths, 'storage');
 		if (Object.keys(this.storagePaths).length) {
-			this.deflator = reduceMapings(this, this.storagePaths, 'storage');
+			this.deflator = deflator;
 		} else {
 			this.deflator = null;
 		}
@@ -174,13 +228,26 @@ export class Model<
 
 		const fields: ModelFieldJSON[] = reduceStructure(
 			settings.structure,
-		).map((field) =>
-			Object.assign(field, {
-				info: settings.info[field.ref],
+		).map((field) => {
+			const info = settings.info[field.ref];
+
+			if (!info) {
+				throw create('field has no info', {
+					code: 'BM_MODELING_NO_INFO',
+					context: {
+						model: this.getReference(),
+						field: field.ref,
+						path: field.path,
+					},
+				});
+			}
+
+			return Object.assign(field, {
+				info,
 				externalPath: this.externalPaths[field.ref],
 				storagePath: this.storagePaths[field.ref],
-			}),
-		);
+			});
+		});
 
 		this.fields = {};
 		fields.forEach((fieldSchema, dex) => {
@@ -201,6 +268,17 @@ export class Model<
 
 	getPrimaryFields(): ModelFieldInterface[] {
 		return <ModelFieldInterface[]>super.getPrimaryFields();
+	}
+
+	// an external structure hides the fields it leaves off, without one everything shows
+	getExternalFields(): ModelFieldInterface[] {
+		if (Object.keys(this.externalPaths).length) {
+			return this.getFields().filter(
+				(field) => field.getReference() in this.externalPaths,
+			);
+		} else {
+			return this.getFields();
+		}
 	}
 
 	inflate(obj: InternalT['structure']): ExternalT['structure'] {

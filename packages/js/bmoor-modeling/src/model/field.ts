@@ -1,6 +1,6 @@
 import {DynamicObject} from '@bmoor/object';
 import {Path, PathInterface} from '@bmoor/path';
-import {Field} from '@bmoor/schema';
+import {Field, FieldType} from '@bmoor/schema';
 
 import type {
 	ModelFieldInfo,
@@ -35,6 +35,10 @@ export class ModelField<T = unknown>
 
 	getExternalPath(): string {
 		return this.source.externalPath || this.getPath();
+	}
+
+	getExternalType(): FieldType {
+		return this.source.info.external || this.getType();
 	}
 
 	readStorage(root: DynamicObject<T>): T {

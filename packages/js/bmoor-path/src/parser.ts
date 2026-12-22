@@ -75,7 +75,13 @@ export function createReader(ops: Expressable[]): ReaderFunction {
 			chunks.map(createArrayReader);
 
 		return function (obj) {
-			return readArray(first(obj), fns);
+			const arr = first(obj);
+
+			if (arr == undefined) {
+				return arr;
+			} else {
+				return readArray(arr, fns);
+			}
 		};
 	} else {
 		return createArrayReader(chunks[0]);
@@ -172,7 +178,12 @@ export function createWriter(ops: Expressable[]): WriterFunction {
 		);
 
 		return function (obj, value: PathContent[]) {
-			return writeArray(first(obj, value), value, fns);
+			if (value == undefined) {
+				// same as the single writer, nothing to write
+				return undefined;
+			} else {
+				return writeArray(first(obj, value), value, fns);
+			}
 		};
 	} else {
 		return createArrayWriter(chunks[0], true);

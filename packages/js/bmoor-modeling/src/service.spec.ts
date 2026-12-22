@@ -102,6 +102,9 @@ describe('@bmoor-modeling::Service', function () {
 						f2: {
 							type: 'number',
 						},
+						f3: {
+							type: 'string',
+						},
 					},
 					hooks: {
 						f2: {
@@ -151,6 +154,9 @@ describe('@bmoor-modeling::Service', function () {
 						},
 						f2: {
 							type: 'number',
+						},
+						f3: {
+							type: 'string',
 						},
 					},
 					hooks: {
@@ -202,6 +208,9 @@ describe('@bmoor-modeling::Service', function () {
 						f2: {
 							type: 'number',
 						},
+						f3: {
+							type: 'string',
+						},
 					},
 					hooks: {
 						f2: {
@@ -252,6 +261,9 @@ describe('@bmoor-modeling::Service', function () {
 						f2: {
 							type: 'number',
 						},
+						f3: {
+							type: 'string',
+						},
 					},
 					hooks: {
 						f2: {
@@ -301,6 +313,9 @@ describe('@bmoor-modeling::Service', function () {
 						},
 						f2: {
 							type: 'number',
+						},
+						f3: {
+							type: 'string',
 						},
 					},
 					hooks: {
@@ -2206,6 +2221,51 @@ describe('@bmoor-modeling::Service', function () {
 				expect(myStub.getCall(0).args[2]).to.deep.equal({
 					sort: 'field',
 				});
+			});
+
+			it('should not find a field that is not external', async function () {
+				const service = new Service(
+					new Model(serverCtx, {
+						reference: 'junk',
+						structure: {
+							field1: 'f1',
+							field2: 'f2',
+						},
+						external: {
+							ext1: 'f1',
+						},
+						info: {
+							f1: {
+								type: 'string',
+							},
+							f2: {
+								type: 'string',
+							},
+						},
+					}),
+					{
+						adapter,
+					},
+				);
+
+				let res = null;
+				try {
+					await service.externalSelect(callCtx, {
+						where: {
+							conditions: [
+								{
+									path: 'field2',
+									operator: 'eq',
+									value: 'a',
+								},
+							],
+						},
+					});
+				} catch (ex) {
+					res = ex;
+				}
+
+				expect(res.contexts[0].code).to.equal('BM_MODELING_SELECT_PATH');
 			});
 
 			it('should turn external paths into storage paths', async function () {

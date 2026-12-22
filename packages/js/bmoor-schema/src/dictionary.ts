@@ -97,6 +97,19 @@ export class Dictionary<
 		return rtn;
 	}
 
+	checkType(schema: SchemaInterface, field: FieldInterface) {
+		if (!this.typing.getType(field.getType())) {
+			throw create('field has an unknown type', {
+				code: 'BM_SCHEMA_UNKNOWN_TYPE',
+				context: {
+					schema: schema.getReference(),
+					field: field.getReference(),
+					type: field.getType(),
+				},
+			});
+		}
+	}
+
 	addSchema(schema: SchemaInterface) {
 		const ref = schema.getReference();
 
@@ -108,10 +121,12 @@ export class Dictionary<
 
 		this.schemas[ref] = schema;
 
-		// computed fields find their method here, so methods need to be added first,
-		// and a truth has to point at a schema that's already here
+		// computed fields find their method here, so types and methods need to be added
+		// first, and a truth has to point at a schema that's already here
 		try {
 			for (const field of schema.getFields()) {
+				this.checkType(schema, field);
+
 				if (field instanceof SyntheticComputedField) {
 					field.connect(this);
 				}

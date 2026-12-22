@@ -151,7 +151,8 @@ describe('@bmoor/schema :: BuilderGraphql', function () {
 							type: 'string',
 						},
 						mount: {
-							type: 'array',
+							type: 'object',
+							isMany: true,
 						},
 						parent: {
 							type: 'object',

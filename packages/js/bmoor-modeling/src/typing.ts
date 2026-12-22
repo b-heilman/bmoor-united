@@ -18,7 +18,11 @@ export const types = oldTypes.extend<ModelingTypingAlias>({
 	boolean: {
 		graphql: 'Boolean',
 	},
+	// graphql has no open ended object, so these go out as a custom scalar
 	object: {
-		graphql: null,
+		graphql: 'JSON',
+	},
+	json: {
+		graphql: 'JSON',
 	},
 });

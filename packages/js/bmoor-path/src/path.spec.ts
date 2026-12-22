@@ -125,6 +125,36 @@ describe('@bmoor/path', function () {
 			});
 		});
 
+		it('should read a missing array as undefined', function () {
+			const path = new Path('hello.world[].friend');
+
+			expect(path.read({})).to.equal(undefined);
+		});
+
+		it('should read through null values', function () {
+			const res = new Path('world[].friend').read({
+				world: [
+					null,
+					{
+						friend: 10,
+					},
+				],
+			});
+
+			expect(res).to.deep.equal([undefined, 10]);
+			expect(new Path('hello.world').read({hello: null})).to.equal(
+				undefined,
+			);
+		});
+
+		it('should not write undefined through an array', function () {
+			const tmp = {};
+
+			new Path('hello.world[].friend').write(tmp, undefined);
+
+			expect(tmp).to.deep.equal({});
+		});
+
 		describe('getChain', function () {
 			it('should return a tokenized version of the path', function () {
 				const path = new Path('hello.world[][]["friend"]');

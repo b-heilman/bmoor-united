@@ -30,7 +30,10 @@ function readArray(
 	[info, ...rest]: ArrayInfo[],
 	dexCommand: OperandIndex,
 ) {
-	if (info.leafRef) {
+	if (!src) {
+		// no list to read, leave it off
+		return tgt;
+	} else if (info.leafRef) {
 		// reading .foo[]
 		tgt[info.ref] = src.map((value) => ({
 			[info.leafRef]: value,
@@ -113,7 +116,10 @@ function writeArray(
 		}
 	}
 
-	if (info.leafRef) {
+	if (!src[info.leafRef ? info.ref : info.sources[offset]]) {
+		// the source had no list here
+		return tgt;
+	} else if (info.leafRef) {
 		// reading .foo[]
 		// NOTE: I feel like there's a bug here, but I have unit tests passing...
 		src[info.ref].map((datum, i) => {
@@ -163,11 +169,14 @@ function runWriterMap(dex: OperandIndex, tgt, obj, filter = null) {
 
 		if (!filter || dexCommand.filter === filter) {
 			if (dexCommand.array.length) {
-				const nextTgt = [];
+				// only write a list if one of its sources had one
+				if (dexCommand.array[0].sources.some((ref) => obj[ref])) {
+					const nextTgt = [];
 
-				writeArray(nextTgt, obj, dexCommand.array, dexCommand);
+					writeArray(nextTgt, obj, dexCommand.array, dexCommand);
 
-				setter.eval(tgt, nextTgt);
+					setter.eval(tgt, nextTgt);
+				}
 			} else if (dexCommand.size) {
 				// leaves don't have next, so this is set and run children
 				const nextTgt = {};

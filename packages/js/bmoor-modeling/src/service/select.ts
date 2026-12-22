@@ -66,7 +66,12 @@ function findField(
 	path: string,
 	external: boolean,
 ): ModelFieldInterface {
-	for (const field of model.getFields()) {
+	let fields = model.getFields();
+	if (external) {
+		fields = model.getExternalFields();
+	}
+
+	for (const field of fields) {
 		let fieldPath = field.getPath();
 		if (external) {
 			fieldPath = field.getExternalPath();
@@ -195,7 +200,7 @@ export function buildRead(
 	return rtn;
 }
 
-function fromExternalValue(
+export function fromExternalValue(
 	model: ModelInterface,
 	field: ModelFieldInterface,
 	value: unknown,

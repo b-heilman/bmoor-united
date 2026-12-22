@@ -8,6 +8,7 @@ import type {
 	ServiceContextInterface,
 } from '@bmoor/modeling';
 import {
+	Converter,
 	EnvironmentContext,
 	Model,
 	ModelContext,
@@ -179,7 +180,8 @@ describe('@bmoor/modeling-services : graphql', function () {
 							type: 'string',
 						},
 						mount: {
-							type: 'array',
+							type: 'object',
+							isMany: true,
 						},
 						parent: {
 							type: 'object',
@@ -385,7 +387,7 @@ type Query {
 			]);
 
 			expect(
-				await resolvers['s3']['parent']({}, {}, callCtx),
+				await resolvers['s3']['parent']({otherId: 'funf'}, {}, callCtx),
 			).to.deep.equal({
 				hello: 'zwei',
 				world: 1.2,
@@ -406,6 +408,16 @@ type Query {
 						},
 					],
 				},
+				where: {
+					conditions: [
+						{
+							series: 's-2',
+							path: 'hello',
+							operator: 'eq',
+							value: 'funf',
+						},
+					],
+				},
 			});
 			read3.restore();
 
@@ -417,7 +429,7 @@ type Query {
 			]);
 
 			expect(
-				await resolvers['s3']['mount']({}, {}, callCtx),
+				await resolvers['s3']['mount']({id: 'fier'}, {}, callCtx),
 			).to.deep.equal([
 				{
 					bar: 1.1,
@@ -437,6 +449,16 @@ type Query {
 									path: 'bar',
 								},
 							],
+						},
+					],
+				},
+				where: {
+					conditions: [
+						{
+							series: 's-1',
+							path: 'foo',
+							operator: 'eq',
+							value: 'fier',
 						},
 					],
 				},
@@ -682,6 +704,1093 @@ type Query {
 						},
 					],
 				},
+			});
+		});
+	});
+
+	describe('nested mounts', function () {
+		let adapter4: ServiceAdapterInterface;
+		let graphql: Graphql;
+
+		beforeEach(function () {
+			adapter4 = {
+				async create() {
+					return [];
+				},
+				async read() {
+					return [];
+				},
+				async update() {
+					return [];
+				},
+				async delete() {
+					return 0;
+				},
+			};
+
+			env.addService(
+				new Service(
+					new Model(modelCtx, {
+						reference: 's-4',
+						info: {
+							id: {
+								primary: true,
+								type: 'string',
+							},
+							otherId: {
+								type: 'string',
+							},
+							note: {
+								type: 'string',
+							},
+							parent: {
+								type: 'object',
+							},
+						},
+						structure: [
+							{
+								path: 'id',
+								ref: 'id',
+							},
+							{
+								path: 'otherId',
+								ref: 'otherId',
+							},
+							{
+								path: 'info.note',
+								ref: 'note',
+							},
+							{
+								path: 'info.parent',
+								ref: 'parent',
+							},
+						],
+						relationships: [
+							{
+								reference: 'parent',
+								type: 'toOne',
+								mount: 'parent',
+								fields: ['otherId'],
+								other: 's-2',
+								otherFields: ['hello'],
+							},
+						],
+					}),
+					{
+						adapter: adapter4,
+					},
+				),
+			);
+
+			graphql = new Graphql(env, {
+				query: {
+					thing: {
+						schema: 's-4',
+						single: true,
+					},
+				},
+			});
+		});
+
+		it('should put the resolver on the nested type', function () {
+			const res = graphql.toResolvers();
+
+			expect(Object.keys(res['s4'])).to.deep.equal(['info']);
+			expect(Object.keys(res['s4Info'])).to.deep.equal(['parent']);
+		});
+
+		it('should join from the record the nested object came from', async function () {
+			stub(adapter4, 'read').resolves([
+				{
+					id: 'a',
+					otherId: 'b',
+					info: {
+						note: 'n',
+					},
+				},
+			]);
+			const read2 = stub(adapter2, 'read').resolves([
+				{
+					hello: 'b',
+					world: 1.5,
+				},
+			]);
+
+			const server = new ApolloServer<ServiceContextInterface>({
+				typeDefs: graphql.toString(),
+				resolvers: graphql.toResolvers(),
+			});
+
+			const response = await server.executeOperation(
+				{
+					query: `query Thing($id: String!) {
+						thing(id: $id) {
+							id,
+							info {
+								note,
+								parent {
+									hello,
+									world
+								}
+							}
+						}
+					}`,
+					variables: {
+						id: 'a',
+					},
+				},
+				{
+					contextValue: callCtx,
+				},
+			);
+
+			assert(response.body.kind === 'single');
+			expect(response.body.singleResult.errors).to.equal(undefined);
+			expect(response.body.singleResult.data).to.deep.equal({
+				thing: {
+					id: 'a',
+					info: {
+						note: 'n',
+						parent: {
+							hello: 'b',
+							world: 1.5,
+						},
+					},
+				},
+			});
+			expect(read2.getCall(0).args[1].where).to.deep.equal({
+				conditions: [
+					{
+						series: 's-2',
+						path: 'hello',
+						operator: 'eq',
+						value: 'b',
+					},
+				],
+			});
+		});
+	});
+
+	describe('mounts in a list', function () {
+		let adapter5: ServiceAdapterInterface;
+		let graphql: Graphql;
+
+		beforeEach(function () {
+			adapter5 = {
+				async create() {
+					return [];
+				},
+				async read() {
+					return [];
+				},
+				async update() {
+					return [];
+				},
+				async delete() {
+					return 0;
+				},
+			};
+
+			env.addService(
+				new Service(
+					new Model(modelCtx, {
+						reference: 's-5',
+						info: {
+							id: {
+								primary: true,
+								type: 'string',
+							},
+							otherId: {
+								type: 'string',
+							},
+							parent: {
+								type: 'object',
+							},
+							partId: {
+								type: 'string',
+							},
+							entries: {
+								type: 'object',
+							},
+						},
+						structure: [
+							{
+								path: 'id',
+								ref: 'id',
+							},
+							{
+								path: 'items[].otherId',
+								ref: 'otherId',
+							},
+							{
+								path: 'items[].parent',
+								ref: 'parent',
+							},
+							{
+								path: 'items[].parts[].id',
+								ref: 'partId',
+							},
+							{
+								path: 'items[].parts[].entries',
+								ref: 'entries',
+							},
+						],
+						relationships: [
+							{
+								reference: 'parent',
+								type: 'toOne',
+								mount: 'parent',
+								fields: ['otherId'],
+								other: 's-2',
+								otherFields: ['hello'],
+							},
+							{
+								reference: 'entries',
+								type: 'toMany',
+								mount: 'entries',
+								fields: ['partId'],
+								other: 's-1',
+								otherFields: ['foo'],
+							},
+						],
+					}),
+					{
+						adapter: adapter5,
+					},
+				),
+			);
+
+			graphql = new Graphql(env, {
+				query: {
+					thing: {
+						schema: 's-5',
+						single: true,
+					},
+				},
+			});
+		});
+
+		async function runQuery(query: string) {
+			const server = new ApolloServer<ServiceContextInterface>({
+				typeDefs: graphql.toString(),
+				resolvers: graphql.toResolvers(),
+			});
+
+			const response = await server.executeOperation(
+				{
+					query,
+				},
+				{
+					contextValue: callCtx,
+				},
+			);
+
+			assert(response.body.kind === 'single');
+			expect(response.body.singleResult.errors).to.equal(undefined);
+
+			return response.body.singleResult.data;
+		}
+
+		it('should write the list types', function () {
+			const res = graphql.toString().includes(`type s5 {
+	id: ID!
+	items: [s5Items]
+}
+type s5Items {
+	otherId: String
+	parts: [s5ItemsParts]
+	parent(hello: String, eins: String, zwei: Float): s2
+}
+type s5ItemsParts {
+	id: String
+	entries(foo: String): [s1]
+}`);
+
+			expect(res).to.equal(true);
+		});
+
+		it('should join each item with its own values', async function () {
+			stub(adapter5, 'read').resolves([
+				{
+					id: 'a',
+					items: [
+						{
+							otherId: 'x',
+							parts: [
+								{
+									id: 'x-1',
+								},
+								{
+									id: 'x-2',
+								},
+							],
+						},
+						{
+							otherId: 'y',
+							parts: [
+								{
+									id: 'y-1',
+								},
+							],
+						},
+					],
+				},
+			]);
+			// echo the join value back, so a mixed up item shows in the result
+			stub(adapter2, 'read').callsFake(async (ctx, request) => [
+				{
+					hello: request.where.conditions[0]['value'],
+				},
+			]);
+			stub(adapter1, 'read').callsFake(async (ctx, request) => [
+				{
+					foo: request.where.conditions[0]['value'],
+				},
+			]);
+
+			const res = await runQuery(`query {
+				thing(id: "a") {
+					items {
+						parent {
+							hello
+						}
+						parts {
+							id
+							entries {
+								foo
+							}
+						}
+					}
+				}
+			}`);
+
+			expect(res).to.deep.equal({
+				thing: {
+					items: [
+						{
+							parent: {
+								hello: 'x',
+							},
+							parts: [
+								{
+									id: 'x-1',
+									entries: [
+										{
+											foo: 'x-1',
+										},
+									],
+								},
+								{
+									id: 'x-2',
+									entries: [
+										{
+											foo: 'x-2',
+										},
+									],
+								},
+							],
+						},
+						{
+							parent: {
+								hello: 'y',
+							},
+							parts: [
+								{
+									id: 'y-1',
+									entries: [
+										{
+											foo: 'y-1',
+										},
+									],
+								},
+							],
+						},
+					],
+				},
+			});
+		});
+
+		it('should not select when an item has no join value', async function () {
+			stub(adapter5, 'read').resolves([
+				{
+					id: 'a',
+					items: [
+						null,
+						{
+							parts: [{}],
+						},
+					],
+				},
+			]);
+			const read1 = stub(adapter1, 'read').resolves([]);
+			const read2 = stub(adapter2, 'read').resolves([]);
+
+			const res = await runQuery(`query {
+				thing(id: "a") {
+					items {
+						parent {
+							hello
+						}
+						parts {
+							entries {
+								foo
+							}
+						}
+					}
+				}
+			}`);
+
+			expect(res).to.deep.equal({
+				thing: {
+					items: [
+						null,
+						{
+							parent: null,
+							parts: [
+								{
+									entries: [],
+								},
+							],
+						},
+					],
+				},
+			});
+			expect(read1.callCount).to.equal(0);
+			expect(read2.callCount).to.equal(0);
+		});
+
+		it('should resolve a missing list as null', async function () {
+			stub(adapter5, 'read').resolves([
+				{
+					id: 'a',
+				},
+			]);
+
+			const res = await runQuery(`query {
+				thing(id: "a") {
+					items {
+						otherId
+					}
+				}
+			}`);
+
+			expect(res).to.deep.equal({
+				thing: {
+					items: null,
+				},
+			});
+		});
+	});
+
+	describe('external paths', function () {
+		let adapter6: ServiceAdapterInterface;
+		let graphql: Graphql;
+		let server: ApolloServer<ServiceContextInterface>;
+
+		beforeEach(function () {
+			const ctx = new ModelContext(
+				hooks,
+				new Converter({
+					string: {
+						number: (v: string) => parseInt(v),
+					},
+					number: {
+						string: (v: number) => v.toString(),
+					},
+				}),
+			);
+
+			adapter6 = {
+				async create() {
+					return [];
+				},
+				async read() {
+					return [];
+				},
+				async update() {
+					return [];
+				},
+				async delete() {
+					return 0;
+				},
+			};
+
+			env.addService(
+				new Service(
+					new Model(ctx, {
+						reference: 's-6',
+						info: {
+							id: {
+								primary: true,
+								type: 'string',
+							},
+							size: {
+								type: 'number',
+								external: 'string',
+							},
+							secret: {
+								type: 'string',
+							},
+							otherId: {
+								type: 'string',
+							},
+							parent: {
+								type: 'object',
+							},
+							hidden: {
+								type: 'object',
+							},
+						},
+						structure: {
+							id: 'id',
+							size: 'size',
+							secret: 'secret',
+							items: [
+								{
+									otherId: 'otherId',
+									parent: 'parent',
+								},
+							],
+							hidden: 'hidden',
+						},
+						external: {
+							info: {
+								key: 'id',
+								label: 'size',
+							},
+							lines: [
+								{
+									author: 'parent',
+								},
+							],
+						},
+						relationships: [
+							{
+								reference: 'parent',
+								type: 'toOne',
+								mount: 'parent',
+								fields: ['otherId'],
+								other: 's-6',
+								otherFields: ['id'],
+							},
+							{
+								reference: 'hidden',
+								type: 'toOne',
+								mount: 'hidden',
+								fields: ['secret'],
+								other: 's-2',
+								otherFields: ['hello'],
+							},
+						],
+					}),
+					{
+						adapter: adapter6,
+					},
+				),
+			);
+
+			graphql = new Graphql(env, {
+				query: {
+					thing: {
+						schema: 's-6',
+						single: true,
+						filters: ['size'],
+					},
+				},
+			});
+
+			server = new ApolloServer<ServiceContextInterface>({
+				typeDefs: graphql.toString(),
+				resolvers: graphql.toResolvers(),
+			});
+		});
+
+		it('should write the external fields and types', function () {
+			const res = graphql.toString();
+
+			expect(
+				res.includes(`type s6 {
+	info: s6Info
+	lines: [s6Lines]
+}
+type s6Info {
+	key: ID!
+	label: String
+}
+type s6Lines {
+	author(id: String): s6
+}`),
+			).to.equal(true);
+			expect(
+				res.includes('thing(id: String!, size: String): s6'),
+			).to.equal(true);
+		});
+
+		it('should query and join using the internal values', async function () {
+			const read = stub(adapter6, 'read').callsFake(
+				async (ctx, request) => {
+					const id = request.where.conditions[0]['value'];
+
+					// otherId isn't external, but the join still needs it
+					if (id === 'a') {
+						return [
+							{
+								id,
+								size: 12,
+								items: [
+									{
+										otherId: 'b',
+									},
+									{
+										otherId: 'c',
+									},
+								],
+							},
+						];
+					} else {
+						return [
+							{
+								id,
+								size: 1,
+							},
+						];
+					}
+				},
+			);
+
+			const response = await server.executeOperation(
+				{
+					query: `query {
+						thing(id: "a", size: "12") {
+							info {
+								key
+								label
+							}
+							lines {
+								author {
+									info {
+										key
+										label
+									}
+									lines {
+										author {
+											info {
+												key
+											}
+										}
+									}
+								}
+							}
+						}
+					}`,
+				},
+				{
+					contextValue: callCtx,
+				},
+			);
+
+			assert(response.body.kind === 'single');
+			expect(response.body.singleResult.errors).to.equal(undefined);
+			expect(response.body.singleResult.data).to.deep.equal({
+				thing: {
+					info: {
+						key: 'a',
+						label: '12',
+					},
+					lines: [
+						{
+							author: {
+								info: {
+									key: 'b',
+									label: '1',
+								},
+								lines: null,
+							},
+						},
+						{
+							author: {
+								info: {
+									key: 'c',
+									label: '1',
+								},
+								lines: null,
+							},
+						},
+					],
+				},
+			});
+			expect(read.getCall(0).args[1].where).to.deep.equal({
+				conditions: [
+					{
+						series: 's-6',
+						path: 'id',
+						operator: 'eq',
+						value: 'a',
+					},
+					{
+						series: 's-6',
+						path: 'size',
+						operator: 'eq',
+						value: 12,
+					},
+				],
+			});
+		});
+	});
+
+	describe('json fields', function () {
+		let adapter7: ServiceAdapterInterface;
+		let graphql: Graphql;
+
+		beforeEach(function () {
+			adapter7 = {
+				async create() {
+					return [];
+				},
+				async read() {
+					return [];
+				},
+				async update() {
+					return [];
+				},
+				async delete() {
+					return 0;
+				},
+			};
+
+			env.addService(
+				new Service(
+					new Model(modelCtx, {
+						reference: 's-7',
+						info: {
+							id: {
+								primary: true,
+								type: 'string',
+							},
+							settings: {
+								type: 'object',
+							},
+							tags: {
+								type: 'json',
+							},
+						},
+						structure: {
+							id: 'id',
+							settings: 'settings',
+							tags: 'tags',
+						},
+					}),
+					{
+						adapter: adapter7,
+					},
+				),
+			);
+
+			graphql = new Graphql(env, {
+				query: {
+					thing: {
+						schema: 's-7',
+						single: true,
+						filters: ['settings'],
+					},
+				},
+				customTypes: {
+					JSON: null, // already declared for us, so it can't show up twice
+				},
+			});
+		});
+
+		it('should declare the scalar once', function () {
+			const res = graphql.toString();
+
+			expect(res.split('scalar JSON').length).to.equal(2);
+			expect(graphql.toString()).to.equal(res);
+			expect(
+				res.includes(`type s7 {
+	id: ID!
+	settings: JSON
+	tags: JSON
+}`),
+			).to.equal(true);
+		});
+
+		it('should pass the values through', async function () {
+			const read = stub(adapter7, 'read').resolves([
+				{
+					id: 'a',
+					settings: {
+						deep: {
+							value: 1,
+						},
+					},
+					tags: ['b', 2],
+				},
+			]);
+			const server = new ApolloServer<ServiceContextInterface>({
+				typeDefs: graphql.toString(),
+				resolvers: graphql.toResolvers(),
+			});
+
+			const response = await server.executeOperation(
+				{
+					query: `query {
+						thing(id: "a", settings: {on: true}) {
+							settings
+							tags
+						}
+					}`,
+				},
+				{
+					contextValue: callCtx,
+				},
+			);
+
+			assert(response.body.kind === 'single');
+			expect(response.body.singleResult.errors).to.equal(undefined);
+			expect(response.body.singleResult.data).to.deep.equal({
+				thing: {
+					settings: {
+						deep: {
+							value: 1,
+						},
+					},
+					tags: ['b', 2],
+				},
+			});
+			expect(
+				read.getCall(0).args[1].where.conditions[1]['value']['on'],
+			).to.equal(true);
+		});
+	});
+
+	describe('isMany fields', function () {
+		let adapter8: ServiceAdapterInterface;
+		let graphql: Graphql;
+
+		beforeEach(function () {
+			adapter8 = {
+				async create() {
+					return [];
+				},
+				async read() {
+					return [];
+				},
+				async update() {
+					return [];
+				},
+				async delete() {
+					return 0;
+				},
+			};
+
+			env.addService(
+				new Service(
+					new Model(modelCtx, {
+						reference: 's-8',
+						info: {
+							id: {
+								primary: true,
+								type: 'string',
+							},
+							tags: {
+								type: 'string',
+								isMany: true,
+							},
+							scores: {
+								type: 'number',
+								isMany: true,
+								need: FieldNeed.required,
+							},
+							labels: {
+								type: 'string',
+								isMany: true,
+							},
+							names: {
+								type: 'string',
+								isMany: true,
+							},
+						},
+						structure: [
+							{
+								path: 'id',
+								ref: 'id',
+							},
+							{
+								path: 'tags',
+								ref: 'tags',
+							},
+							{
+								path: 'scores',
+								ref: 'scores',
+							},
+							{
+								path: 'labels[]',
+								ref: 'labels',
+							},
+							{
+								path: 'items[].names',
+								ref: 'names',
+							},
+						],
+					}),
+					{
+						adapter: adapter8,
+					},
+				),
+			);
+
+			graphql = new Graphql(env, {
+				query: {
+					thing: {
+						schema: 's-8',
+						single: true,
+						filters: ['tags'],
+					},
+				},
+			});
+		});
+
+		it('should write them as lists', function () {
+			const res = graphql.toString();
+
+			expect(
+				res.includes(`type s8 {
+	id: ID!
+	tags: [String]
+	scores: [Float]!
+	labels: [String]
+	items: [s8Items]
+}
+type s8Items {
+	names: [String]
+}`),
+			).to.equal(true);
+			expect(
+				res.includes('thing(id: String!, tags: [String]): s8'),
+			).to.equal(true);
+		});
+
+		it('should return the whole list', async function () {
+			stub(adapter8, 'read').resolves([
+				{
+					id: 'a',
+					tags: ['b', 'c'],
+					scores: [1, 2.5],
+					labels: ['d'],
+					items: [
+						{
+							names: ['e', 'f'],
+						},
+					],
+				},
+			]);
+			const server = new ApolloServer<ServiceContextInterface>({
+				typeDefs: graphql.toString(),
+				resolvers: graphql.toResolvers(),
+			});
+
+			const response = await server.executeOperation(
+				{
+					query: `query {
+						thing(id: "a") {
+							tags
+							scores
+							labels
+							items {
+								names
+							}
+						}
+					}`,
+				},
+				{
+					contextValue: callCtx,
+				},
+			);
+
+			assert(response.body.kind === 'single');
+			expect(response.body.singleResult.errors).to.equal(undefined);
+			expect(response.body.singleResult.data).to.deep.equal({
+				thing: {
+					tags: ['b', 'c'],
+					scores: [1, 2.5],
+					labels: ['d'],
+					items: [
+						{
+							names: ['e', 'f'],
+						},
+					],
+				},
+			});
+		});
+	});
+
+	describe('filters', function () {
+		let graphql: Graphql;
+
+		beforeEach(function () {
+			graphql = new Graphql(env, {
+				query: {
+					entries: {
+						schema: 's-1',
+						filters: ['bar'],
+					},
+				},
+			});
+		});
+
+		it('should add the filters as optional args', function () {
+			const res = graphql
+				.toString()
+				.includes('entries(foo: String!, bar: Float): [s1]');
+
+			expect(res).to.equal(true);
+		});
+
+		it('should filter on the args that are passed', async function () {
+			const read1 = stub(adapter1, 'read').resolves([]);
+			const resolvers = graphql.toResolvers();
+
+			await resolvers['Query']['entries'](
+				{},
+				{
+					foo: 'x',
+					bar: 1.5,
+				},
+				callCtx,
+			);
+			await resolvers['Query']['entries'](
+				{},
+				{
+					foo: 'x',
+				},
+				callCtx,
+			);
+
+			expect(read1.getCall(0).args[1].where).to.deep.equal({
+				conditions: [
+					{
+						series: 's-1',
+						path: 'foo',
+						operator: 'eq',
+						value: 'x',
+					},
+					{
+						series: 's-1',
+						path: 'bar',
+						operator: 'eq',
+						value: 1.5,
+					},
+				],
+			});
+			expect(read1.getCall(1).args[1].where).to.deep.equal({
+				conditions: [
+					{
+						series: 's-1',
+						path: 'foo',
+						operator: 'eq',
+						value: 'x',
+					},
+				],
 			});
 		});
 	});

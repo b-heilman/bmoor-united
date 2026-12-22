@@ -8,22 +8,61 @@ import {
 } from '@bmoor/schema';
 
 import type {EnvironmentContextInterface} from '../environment/context.interface.ts';
-import {dictToGraphql} from '../methods.ts';
+import {
+	dictToGraphql,
+	pathToKeys,
+	stripList,
+	trackScalar,
+	wrapMany,
+} from '../methods.ts';
+import {Model} from '../model.ts';
+import {ModelField} from '../model/field.ts';
 
 // TODO: I need to handle multiple dimensions and sub types
+
+// graphql is an outside view, so models show their external fields, paths and types
+function getVisibleFields(schema: SchemaInterface): FieldInterface[] {
+	if (schema instanceof Model) {
+		return schema.getExternalFields();
+	} else {
+		return schema.getFields();
+	}
+}
+
+function getVisiblePath(field: FieldInterface): string {
+	if (field instanceof ModelField) {
+		return field.getExternalPath();
+	} else {
+		return field.getPath();
+	}
+}
+
+function getVisibleType(field: FieldInterface): TypingReference {
+	if (field instanceof ModelField) {
+		return field.getExternalType();
+	} else {
+		return field.getType();
+	}
+}
 
 export class BuilderGraphql {
 	root: DynamicObject;
 	env: EnvironmentContextInterface;
 	schema?: SchemaInterface;
+	scalars: Set<string>;
 
-	constructor(env: EnvironmentContextInterface) {
+	// a document has many builders but declares each scalar once, so they can share the set
+	constructor(env: EnvironmentContextInterface, scalars?: Set<string>) {
 		this.root = {};
 		this.env = env;
+		this.scalars = scalars || new Set();
 	}
 
 	getGraphqlType(type: TypingReference): string {
-		return this.env.getTyping().getType(type).alias.graphql;
+		return trackScalar(
+			this.scalars,
+			this.env.getTyping().getType(type).alias.graphql,
+		);
 	}
 
 	addField(field: FieldInterface) {
@@ -31,16 +70,24 @@ export class BuilderGraphql {
 
 		// mounts get written out by their relationship
 		if (!this.schema.getMountRelationship(field.getReference())) {
+			const keys = pathToKeys(getVisiblePath(field));
+			const last = keys.length - 1;
+
 			let type = null;
 			if (info.primary) {
 				type = 'ID!';
 			} else {
+				if (info.isMany) {
+					// tags[] and isMany are the same list, not a list of lists
+					keys[last] = keys[last].replace(/\[\]$/, '');
+				}
+
 				type =
-					this.getGraphqlType(info.type) +
+					wrapMany(this.getGraphqlType(getVisibleType(field)), info) +
 					(info.need === FieldNeed.required ? '!' : '');
 			}
 
-			set(this.root, field.getPath(), type);
+			set(this.root, keys, type);
 		}
 	}
 
@@ -48,8 +95,10 @@ export class BuilderGraphql {
 		schema: SchemaInterface,
 		relationship: RelationshipJSON,
 	) {
-		// a relationship without a mount has nowhere to show up in the graph
-		if (relationship.mount) {
+		const mount = schema.getField(relationship.mount);
+
+		// a relationship without a visible mount has nowhere to show up in the graph
+		if (mount && getVisibleFields(schema).includes(mount)) {
 			const service = this.env.getService(relationship.other);
 			const model = service.getModel();
 
@@ -58,7 +107,7 @@ export class BuilderGraphql {
 					// TODO: I need to handle filters...
 					const otherField = model.getField(attr);
 
-					return `${otherField.getReference()}: ${this.getGraphqlType(otherField.getInfo().type)}`;
+					return `${otherField.getReference()}: ${wrapMany(this.getGraphqlType(getVisibleType(otherField)), otherField.getInfo())}`;
 				})
 				.concat(
 					Object.entries(service.getSelectActionTypes() || {}).map(
@@ -75,20 +124,19 @@ export class BuilderGraphql {
 				result = '[' + result + ']';
 			}
 
-			set(
-				this.root,
-				schema.getField(relationship.mount).getPath() +
-					'(' +
-					attributes +
-					')',
-				result,
-			);
+			const keys = pathToKeys(getVisiblePath(mount));
+			const last = keys.length - 1;
+
+			// toMany already made it a list
+			keys[last] = stripList(keys[last]) + '(' + attributes + ')';
+
+			set(this.root, keys, result);
 		}
 	}
 
 	addSchema(schema: SchemaInterface) {
 		this.schema = schema;
-		for (const field of schema.getFields()) {
+		for (const field of getVisibleFields(schema)) {
 			this.addField(field);
 		}
 

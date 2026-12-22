@@ -12,6 +12,121 @@ describe('@bmoor-modeling::Model', function () {
 		ctx = new ModelContext(hooks, converter);
 	});
 
+	describe('definition', function () {
+		it('should fail when nothing converts to the storage type', function () {
+			let res = null;
+			try {
+				new Model(ctx, {
+					reference: 'junk',
+					structure: {
+						foo: 'f-1',
+					},
+					storage: {
+						bar: 'f-1',
+					},
+					info: {
+						'f-1': {
+							type: 'string',
+							storage: 'number',
+						},
+					},
+				});
+			} catch (ex) {
+				res = ex;
+			}
+
+			expect(res.contexts[0].code).to.equal('BM_MODELING_NO_CONVERTER');
+		});
+
+		it('should fail when nothing converts to the external type', function () {
+			let res = null;
+			try {
+				new Model(ctx, {
+					reference: 'junk',
+					structure: {
+						foo: 'f-1',
+					},
+					external: {
+						bar: 'f-1',
+					},
+					info: {
+						'f-1': {
+							type: 'string',
+							external: 'number',
+						},
+					},
+				});
+			} catch (ex) {
+				res = ex;
+			}
+
+			expect(res.contexts[0].code).to.equal('BM_MODELING_NO_CONVERTER');
+		});
+
+		it('should fail when a converted field is not in the structure', function () {
+			let res = null;
+			try {
+				new Model(ctx, {
+					reference: 'junk',
+					structure: {
+						foo: 'f-1',
+					},
+					info: {
+						'f-1': {
+							type: 'json',
+							storage: 'string',
+						},
+					},
+				});
+			} catch (ex) {
+				res = ex;
+			}
+
+			expect(res.contexts[0].code).to.equal('BM_MODELING_UNMAPPED_TYPE');
+		});
+
+		it('should fail when a structure uses an unknown field', function () {
+			let res = null;
+			try {
+				new Model(ctx, {
+					reference: 'junk',
+					structure: {
+						foo: 'f-1',
+					},
+					storage: {
+						bar: 'f-2',
+					},
+					info: {
+						'f-1': {
+							type: 'string',
+						},
+					},
+				});
+			} catch (ex) {
+				res = ex;
+			}
+
+			expect(res.contexts[0].code).to.equal('BM_MODELING_UNKNOWN_FIELD');
+		});
+
+		it('should fail when a field has no info', function () {
+			let res = null;
+			try {
+				new Model(ctx, {
+					reference: 'junk',
+					structure: {
+						foo: 'f-1',
+					},
+					info: {},
+				});
+			} catch (ex) {
+				res = ex;
+			}
+
+			expect(res.contexts[0].code).to.equal('BM_MODELING_NO_INFO');
+		});
+	});
+
 	describe('::inflate', function () {
 		it('should correctly transform', function () {
 			const model = new Model(ctx, {

@@ -1,6 +1,10 @@
 import {ContextSecurityInterface} from '@bmoor/context';
 import type {ServiceContextInterface} from '@bmoor/modeling';
-import {SchemaReference, TypingReference} from '@bmoor/schema';
+import {
+	FieldReference,
+	SchemaReference,
+	TypingReference,
+} from '@bmoor/schema';
 
 export type GraphqlGenericType = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -14,13 +18,15 @@ export type GraphqlResolver<
 	ctx: ServiceContextInterface, // whatever the app's server builds per request
 ) => Promise<ResponseT[] | ResponseT>;
 
-// TODO: I might want to add schema access patterns?  If I do, this would change.  Right now it's just
-//   essentially mapping of the synthetics
-export type GraphqlSchemaSynthetics = Record<string, GraphqlResolver>;
+// the resolvers for one graphql type, by field name
+export type GraphqlTypeResolvers = Record<string, GraphqlResolver>;
 
-export type GraphqlSchemaResolvers = Record<
-	SchemaReference,
-	GraphqlSchemaSynthetics
+export type GraphqlTypeName = string;
+
+// what toResolvers returns, keyed by graphql type name (Query, a model, or a nested type)
+export type GraphqlResolvers = Record<
+	GraphqlTypeName,
+	GraphqlTypeResolvers
 >;
 
 export type GraphqlQueryReference = string;
@@ -37,7 +43,8 @@ export interface GraphqlQuery {
 		params?: GraphqlQueryParams;
 	};
 	single?: boolean;
-	// TODO: security
+	// fields that can be passed as optional args, each one is an eq filter
+	filters?: FieldReference[];
 	// TODO: relationships to follow
 }
 

@@ -22,7 +22,15 @@ The main pieces:
 ## Usage
 
 ```ts
-import {EnvironmentContext, Model, ModelContext, Service, converter, hooks, types} from '@bmoor/modeling';
+import {
+	EnvironmentContext,
+	Model,
+	ModelContext,
+	Service,
+	converter,
+	hooks,
+	types,
+} from '@bmoor/modeling';
 import {FieldNeed, validator} from '@bmoor/schema';
 
 const ctx = new ModelContext(hooks, converter);
@@ -98,12 +106,33 @@ await authors.select(callCtx, {
 });
 ```
 
-`externalSelect` takes the same query in external paths and values. GraphQL resolvers
-use it, passing their arguments as `params`.
+`externalSelect` takes the same query in external paths and values. Fields left out of the
+`external` structure can't be used there.
 
 `callCtx` is the caller's security context (`ContextSecurityInterface` from
 `@bmoor/context`). For partial updates, pass `updateSchema` (a synthetic schema from
 `@bmoor/schema`) and updates are validated against it.
+
+A field can be another type in storage or outside. Give it a `storage` or `external` type
+and put it in that structure:
+
+```ts
+info: {
+	tags: {
+		type: 'json',
+		storage: 'string', // converted on the way in and out of the adapter
+	},
+},
+structure: {
+	tags: 'tags',
+},
+storage: {
+	tags_json: 'tags',
+},
+```
+
+`new Model` throws if a type has no converter in both directions, so call
+`converter.addConverter(from, to, fn)` first.
 
 `BuilderGraphql` writes the GraphQL type for one model:
 
@@ -123,4 +152,4 @@ builder.toString();
 
 ## Thoughts
 
-In the former version of this, I had internal and external schemas.  The problem became, which do you write your logic against?  Instead, I want to create external - internal - storage schemas.  External and storage will be extensions of internal fields.  All create, read, update, delete, etc actions will be written against the internal structure
+In the former version of this, I had internal and external schemas. The problem became, which do you write your logic against? Instead, I want to create external - internal - storage schemas. External and storage will be extensions of internal fields. All create, read, update, delete, etc actions will be written against the internal structure

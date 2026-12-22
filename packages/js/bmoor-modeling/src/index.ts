@@ -7,6 +7,7 @@ export type * from './model.interface.ts';
 export type * from './service.interface.ts';
 export type * from './service/adapter.interface.ts';
 export type * from './model/context.interface.ts';
+export type * from './model/field.interface.ts';
 export type * from './service/context.interface.ts';
 export type * from './service/controller.interface.ts';
 export type * from './service/select.interface.ts';
@@ -16,8 +17,15 @@ export {BuilderGraphql} from './builder/graphql.ts';
 export {Converter, converter} from './converter.ts';
 export {EnvironmentContext} from './environment/context.ts';
 export {Hooker, hooks} from './hooker.ts';
-export {dictToGraphql} from './methods.ts';
+export {
+	dictToGraphql,
+	pathToKeys,
+	stripList,
+	trackScalar,
+	wrapMany,
+} from './methods.ts';
 export {Model} from './model.ts';
 export {ModelContext} from './model/context.ts';
 export {Service} from './service.ts';
+export {fromExternalValue} from './service/select.ts';
 export {types} from './typing.ts';

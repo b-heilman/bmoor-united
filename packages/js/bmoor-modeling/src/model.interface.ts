@@ -55,6 +55,7 @@ export interface ModelInterface<
 	getFields(): ModelFieldInterface[];
 	getField(ref: FieldReference): ModelFieldInterface;
 	getPrimaryFields(): ModelFieldInterface[];
+	getExternalFields(): ModelFieldInterface[];
 
 	// Internal representation to storage
 	deflate(input: InternalT['structure']): StorageT['structure'];

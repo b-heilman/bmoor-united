@@ -1,5 +1,46 @@
 import {DynamicObject} from '@bmoor/object';
-import {DictionaryInterface} from '@bmoor/schema';
+import {Path} from '@bmoor/path';
+import {DictionaryInterface, FieldInfo} from '@bmoor/schema';
+
+// one key per graphql field, a list keeps its brackets: a.items[].b => a, items[], b
+export function pathToKeys(path: string): string[] {
+	const rtn: string[] = [];
+
+	for (const link of new Path(path).getChain()) {
+		if (link.reference) {
+			rtn.push(link.reference);
+		}
+
+		if (link.type === 'array') {
+			rtn[rtn.length - 1] += '[]';
+		}
+	}
+
+	return rtn;
+}
+
+export function stripList(key: string): string {
+	return key.replace(/(\[\])+$/, '');
+}
+
+// the scalars graphql knows on its own, anything else has to be declared in the document
+const BUILT_IN = ['ID', 'String', 'Int', 'Float', 'Boolean'];
+
+export function trackScalar(scalars: Set<string>, type: string): string {
+	if (!BUILT_IN.includes(type)) {
+		scalars.add(type);
+	}
+
+	return type;
+}
+
+export function wrapMany(type: string, info: FieldInfo): string {
+	if (info.isMany) {
+		return '[' + type + ']';
+	} else {
+		return type;
+	}
+}
 
 export function dictToGraphql(
 	ctx: DictionaryInterface,
@@ -10,14 +51,21 @@ export function dictToGraphql(
 	const schema = [];
 
 	for (const [key, value] of Object.entries(root)) {
-		if (typeof value === 'object') {
-			const child = ctx.formatName(namespace + '_' + key);
+		const name = stripList(key);
+		const depth = (key.length - name.length) / 2; // items[][] is a list of lists
 
-			children.push(dictToGraphql(ctx, value, child));
-			schema.push(key + ': ' + child);
+		let type = null;
+		if (typeof value === 'object') {
+			type = ctx.formatName(namespace + '_' + name);
+
+			children.push(dictToGraphql(ctx, value, type));
 		} else {
-			schema.push(key + ': ' + value);
+			type = value;
 		}
+
+		schema.push(
+			name + ': ' + '['.repeat(depth) + type + ']'.repeat(depth),
+		);
 	}
 
 	let content = `type ${namespace} {\n\t${schema.join('\n\t')}\n}`;

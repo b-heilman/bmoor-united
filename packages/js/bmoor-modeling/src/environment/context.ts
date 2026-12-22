@@ -20,9 +20,10 @@ export class EnvironmentContext
 	addService(service: ServiceInterface) {
 		const model = service.getModel();
 
-		this.services[model.getReference()] = service;
-
+		// throws if the model isn't valid, so the service only gets added after
 		this.addSchema(model);
+
+		this.services[model.getReference()] = service;
 	}
 
 	getService(ref: SchemaReference): ServiceInterface {

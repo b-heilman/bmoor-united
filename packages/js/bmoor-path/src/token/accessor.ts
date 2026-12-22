@@ -61,9 +61,9 @@ export class AccessorToken extends Token {
 			);
 		} else {
 			return new Expressable(this, ExpressableUsages.value, (obj) => {
-				if (obj === undefined) {
+				if (obj === undefined || obj === null) {
 					// I think it's ok to silently fail here
-					return obj;
+					return undefined;
 				}
 
 				const v = obj[this.content];

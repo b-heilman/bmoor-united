@@ -128,6 +128,11 @@ export interface ServiceInterface<
 		ids: ExternalT['reference'][],
 	): Promise<ExternalT['structure'][]>;
 
+	inflate(
+		ctx: ServiceContextInterface,
+		obj: InternalT['structure'],
+	): ExternalT['structure'];
+
 	getModel(): ModelInterface<InternalT, ExternalT, StorageT>;
 	getSelectActionTypes(): Record<ServiceSelectActionType, TypingReference>;
 }

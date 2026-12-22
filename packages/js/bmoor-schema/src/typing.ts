@@ -148,5 +148,16 @@ export const types = new Typing<TypingAlias>({
 			validations: ['object'],
 		},
 	},
+	// any structured value, there are converters to go between this and a string
+	json: {
+		alias: {
+			json: 'object',
+			typescript: 'object',
+			python: 'dict',
+		},
+		info: {
+			validations: [],
+		},
+	},
 	// Array is now an attribute
 });

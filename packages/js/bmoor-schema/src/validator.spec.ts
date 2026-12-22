@@ -432,7 +432,8 @@ describe('@bmoor/schema :: Validator', function () {
 							type: 'string',
 						},
 						mount: {
-							type: 'array',
+							type: 'object',
+							isMany: true,
 						},
 						parent: {
 							type: 'object',

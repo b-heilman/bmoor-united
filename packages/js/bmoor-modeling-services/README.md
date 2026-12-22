@@ -26,6 +26,10 @@ const graphql = new Graphql(env, {
 			schema: 'author',
 			single: true,
 		},
+		authorsNamed: {
+			schema: 'author',
+			filters: ['name'], // optional args, each one an eq filter
+		},
 	},
 });
 
@@ -38,14 +42,27 @@ graphql.toString();
 // type Query {
 // 	authors(id: String!): [author]
 // 	author(id: String!): author
+// 	authorsNamed(id: String!, name: String): [author]
 // }
 
 const resolvers = graphql.toResolvers(); // {Query: {authors, author}, ...}
 ```
 
+A mount can sit on a nested path (`info.parent`). Its field shows up on the nested type
+(`authorInfo`), and its resolver still joins from the whole record. It can also sit in a
+list (`items[].parent`): each item joins with its own values, one read per item. If a join
+value is missing nothing is read, and the mount comes back as `null` or `[]`.
+
+A model with an `external` structure is served in that shape: only its external fields
+show up, under their external paths and types. Arguments keep the field's reference as
+their name and take external values. Joins run on the model's own values, so a join field
+doesn't have to be external.
+
 Pass the two to your GraphQL server, for example
-`new ApolloServer({typeDefs: graphql.toString(), resolvers})`. Use `customTypes` to
-declare extra scalars such as `Date`.
+`new ApolloServer({typeDefs: graphql.toString(), resolvers})`. Scalars GraphQL
+doesn't have are declared for you, once each. `object` and `json` fields use `scalar JSON`,
+which passes any value through and can't be queried into. Use `customTypes` to declare
+others that only your own types use.
 
 The resolvers don't build a security context. Whatever your server puts in the GraphQL
 context is handed to the services as their `ServiceContextInterface`, so build it there

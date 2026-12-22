@@ -564,5 +564,39 @@ describe('@bmoor/path - mapping', function () {
 				],
 			});
 		});
+
+		it('should leave off lists the source is missing', function () {
+			const mapping = new Mapping([
+				{
+					from: 'id',
+					to: 'key',
+				},
+				{
+					from: 'items[].foo',
+					to: 'lines[].bar',
+				},
+				{
+					from: 'tags[]',
+					to: 'labels[]',
+				},
+			]);
+
+			expect(
+				mapping.transform({
+					id: 'a',
+				}),
+			).to.deep.equal({
+				key: 'a',
+			});
+			expect(
+				mapping.transform({
+					items: [],
+					tags: ['b'],
+				}),
+			).to.deep.equal({
+				lines: [],
+				labels: ['b'],
+			});
+		});
 	});
 });
