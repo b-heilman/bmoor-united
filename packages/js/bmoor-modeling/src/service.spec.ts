@@ -97,6 +97,7 @@ describe('@bmoor-modeling::Service', function () {
 					},
 					info: {
 						f1: {
+							primary: true,
 							type: 'string',
 						},
 						f2: {
@@ -150,6 +151,7 @@ describe('@bmoor-modeling::Service', function () {
 					},
 					info: {
 						f1: {
+							primary: true,
 							type: 'string',
 						},
 						f2: {
@@ -203,6 +205,7 @@ describe('@bmoor-modeling::Service', function () {
 					},
 					info: {
 						f1: {
+							primary: true,
 							type: 'string',
 						},
 						f2: {
@@ -256,6 +259,7 @@ describe('@bmoor-modeling::Service', function () {
 					},
 					info: {
 						f1: {
+							primary: true,
 							type: 'string',
 						},
 						f2: {
@@ -309,6 +313,7 @@ describe('@bmoor-modeling::Service', function () {
 					},
 					info: {
 						f1: {
+							primary: true,
 							type: 'string',
 						},
 						f2: {
@@ -366,6 +371,7 @@ describe('@bmoor-modeling::Service', function () {
 						},
 						info: {
 							f1: {
+								primary: true,
 								type: 'string',
 							},
 							f2: {
@@ -449,6 +455,7 @@ describe('@bmoor-modeling::Service', function () {
 						},
 						info: {
 							f1: {
+								primary: true,
 								type: 'string',
 							},
 							f2: {
@@ -515,6 +522,7 @@ describe('@bmoor-modeling::Service', function () {
 						},
 						info: {
 							f1: {
+								primary: true,
 								type: 'string',
 							},
 							f2: {
@@ -604,6 +612,7 @@ describe('@bmoor-modeling::Service', function () {
 						},
 						info: {
 							f1: {
+								primary: true,
 								type: 'string',
 							},
 							f2: {
@@ -1102,6 +1111,7 @@ describe('@bmoor-modeling::Service', function () {
 					},
 					info: {
 						f1: {
+							primary: true,
 							type: 'string',
 						},
 						f2: {
@@ -2236,6 +2246,7 @@ describe('@bmoor-modeling::Service', function () {
 						},
 						info: {
 							f1: {
+								primary: true,
 								type: 'string',
 							},
 							f2: {

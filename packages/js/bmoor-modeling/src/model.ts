@@ -201,6 +201,16 @@ export class Model<
 		} else {
 			this.deflator = null;
 		}
+
+		// reads, updates and deletes by id would match every row without one
+		if (!this.getPrimaryFields().length) {
+			throw create('model has no primary field', {
+				code: 'BM_MODELING_NO_PRIMARY',
+				context: {
+					model: this.getReference(),
+				},
+			});
+		}
 	}
 
 	defineFields() {

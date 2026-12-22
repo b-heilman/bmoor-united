@@ -22,6 +22,7 @@ describe('@bmoor/schema :: BuilderGraphql', function () {
 					reference: 's-1',
 					info: {
 						foo: {
+							primary: true,
 							type: 'string',
 						},
 						bar: {
@@ -79,6 +80,7 @@ describe('@bmoor/schema :: BuilderGraphql', function () {
 					reference: 's-2',
 					info: {
 						hello: {
+							primary: true,
 							type: 'string',
 						},
 						world: {
@@ -261,6 +263,7 @@ describe('@bmoor/schema :: BuilderGraphql', function () {
 					reference: 's-1',
 					info: {
 						bar: {
+							primary: true,
 							type: 'string',
 						},
 						world: {
@@ -325,7 +328,7 @@ describe('@bmoor/schema :: BuilderGraphql', function () {
 
 		expect(formatter.toJSON()).to.deep.equal({
 			foo: {
-				bar: 'String',
+				bar: 'ID!',
 			},
 			hello: {
 				world: 'Float',
@@ -344,7 +347,7 @@ describe('@bmoor/schema :: BuilderGraphql', function () {
 	eins: s1Eins
 }
 type s1Foo {
-	bar: String
+	bar: ID!
 }
 type s1Hello {
 	world: Float

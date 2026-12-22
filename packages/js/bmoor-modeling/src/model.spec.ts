@@ -125,6 +125,27 @@ describe('@bmoor-modeling::Model', function () {
 
 			expect(res.contexts[0].code).to.equal('BM_MODELING_NO_INFO');
 		});
+
+		it('should fail without a primary field', function () {
+			let res = null;
+			try {
+				new Model(ctx, {
+					reference: 'junk',
+					structure: {
+						foo: 'f-1',
+					},
+					info: {
+						'f-1': {
+							type: 'string',
+						},
+					},
+				});
+			} catch (ex) {
+				res = ex;
+			}
+
+			expect(res.contexts[0].code).to.equal('BM_MODELING_NO_PRIMARY');
+		});
 	});
 
 	describe('::inflate', function () {
@@ -145,6 +166,7 @@ describe('@bmoor-modeling::Model', function () {
 				},
 				info: {
 					'f-1': {
+						primary: true,
 						type: 'string',
 					},
 					'f-2': {
@@ -193,6 +215,7 @@ describe('@bmoor-modeling::Model', function () {
 				},
 				info: {
 					'f-1': {
+						primary: true,
 						type: 'string',
 						external: 'json',
 					},
@@ -256,6 +279,7 @@ describe('@bmoor-modeling::Model', function () {
 				},
 				info: {
 					'f-1': {
+						primary: true,
 						type: 'string',
 					},
 					'f-2': {
@@ -304,6 +328,7 @@ describe('@bmoor-modeling::Model', function () {
 				},
 				info: {
 					'f-1': {
+						primary: true,
 						type: 'string',
 						storage: 'json',
 					},
@@ -362,6 +387,7 @@ describe('@bmoor-modeling::Model', function () {
 					},
 					info: {
 						'f-1': {
+							primary: true,
 							type: 'string',
 						},
 						'f-2': {
@@ -456,6 +482,7 @@ describe('@bmoor-modeling::Model', function () {
 					},
 					info: {
 						'f-1': {
+							primary: true,
 							type: 'string',
 						},
 						'f-2': {

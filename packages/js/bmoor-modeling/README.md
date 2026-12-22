@@ -113,7 +113,8 @@ await authors.select(callCtx, {
 `@bmoor/context`). For partial updates, pass `updateSchema` (a synthetic schema from
 `@bmoor/schema`) and updates are validated against it.
 
-If your storage can't filter or sort, `selectRows` answers a read from a list of rows:
+`@bmoor/adapter-memory` is a complete adapter to test with or copy from. If your storage
+can't filter or sort, `selectRows` answers a read from a list of rows:
 
 ```ts
 async read(ctx, request) {
@@ -151,6 +152,9 @@ storage: {
 	tags_json: 'tags',
 },
 ```
+
+Every model needs a primary field, `new Model` throws without one. Mark several fields
+`primary` for a composite key.
 
 `new Model` throws if a type has no converter in both directions, so call
 `converter.addConverter(from, to, fn)` first.
