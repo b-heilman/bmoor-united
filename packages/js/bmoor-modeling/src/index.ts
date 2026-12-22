@@ -4,6 +4,8 @@ export type * from './environment/context.interface.ts';
 export type * from './hook.interface.ts';
 export type * from './hooker.interface.ts';
 export type * from './model.interface.ts';
+export type * from './query/rows.interface.ts';
+export type * from './request.interface.ts';
 export type * from './service.interface.ts';
 export type * from './service/adapter.interface.ts';
 export type * from './model/context.interface.ts';
@@ -22,6 +24,12 @@ export {Hooker, hooks} from './hooker.ts';
 export {dictToGraphql, trackScalar, wrapMany} from './methods.ts';
 export {Model} from './model.ts';
 export {ModelContext} from './model/context.ts';
+export {
+	buildMatcher,
+	offsetRows,
+	selectRows,
+	sortRows,
+} from './query/rows.ts';
 export {Service} from './service.ts';
 export {fromExternalValue} from './service/select.ts';
 export {types} from './typing.ts';

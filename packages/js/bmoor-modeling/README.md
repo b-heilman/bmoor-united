@@ -113,6 +113,27 @@ await authors.select(callCtx, {
 `@bmoor/context`). For partial updates, pass `updateSchema` (a synthetic schema from
 `@bmoor/schema`) and updates are validated against it.
 
+If your storage can't filter or sort, `selectRows` answers a read from a list of rows:
+
+```ts
+async read(ctx, request) {
+	return selectRows(await loadRows(request.select.models[0].name), request);
+}
+```
+
+`buildMatcher(where)`, `sortRows` and `offsetRows` are the steps on their own, so an
+adapter can use the matcher to find the rows to update or delete. How they behave:
+
+- Rows can be nested (`{owner: {name: 'Ann'}}`) or flat by storage path
+  (`{'owner.name': 'Ann'}`).
+  They come back as they went in, and a service expects nested ones.
+- `eq` with null matches null and missing values. An undefined value matches nothing.
+- Types don't mix: `'10'` never matches `10`, so turn text into numbers first.
+- Lists (`tags[].name`) match if any item does.
+- Nulls sort first ascending, last descending.
+- No `where` matches every row, an empty `or` matches none.
+- Joins aren't supported yet and throw.
+
 A field can be another type in storage or outside. Give it a `storage` or `external` type
 and put it in that structure:
 
