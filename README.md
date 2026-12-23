@@ -48,6 +48,8 @@ graph BT
 
     modelingServices["@bmoor/modeling-services"] --> context & modeling & schema
     adapterMemory["@bmoor/adapter-memory"] --> context & error & modeling & path
+    adapterFile["@bmoor/adapter-file"] --> adapterMemory & context & error & modeling & path
+    adapterS3["@bmoor/adapter-s3"] --> adapterFile & modeling
 
     nfl["skunk_works/nfl_analysis"] --> compute & context & graph & graphCompute
 ```
@@ -57,7 +59,8 @@ graph BT
 Each layer depends only on the layers below it.
 
 ```
-Layer 6   skunk_works/nfl_analysis (app)
+Layer 7   adapter-s3
+Layer 6   skunk_works/nfl_analysis (app)   adapter-file
 Layer 5   modeling-services   adapter-memory
 Layer 4   modeling        graph-compute
 Layer 3   schema          graph          logging
@@ -92,6 +95,8 @@ Layer 0   error   compare   compiler   index   timing
         └── @bmoor/modeling  models built on schemas                ← compiler, context, object, path, schema
             ├── @bmoor/modeling-services                            ← context, modeling, schema
             └── @bmoor/adapter-memory    in-memory storage         ← context, error, modeling, path
+                └── @bmoor/adapter-file  json / csv / parquet  ← adapter-memory, context, error, modeling, path
+                    └── @bmoor/adapter-s3  the same files in s3 ← adapter-file, modeling
 ```
 
 **Compute and graphs.** Calculating over series of data and graphs of entities.

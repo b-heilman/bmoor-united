@@ -412,9 +412,11 @@ describe('@bmoor-modeling::Service', function () {
 						fields: [
 							{
 								path: 'field1',
+								type: 'string',
 							},
 							{
 								path: 'field3',
+								type: 'number',
 							},
 						],
 					},
@@ -575,9 +577,11 @@ describe('@bmoor-modeling::Service', function () {
 						fields: [
 							{
 								path: 'field1',
+								type: 'string',
 							},
 							{
 								path: 'field3',
+								type: 'string',
 							},
 						],
 					},
@@ -667,9 +671,11 @@ describe('@bmoor-modeling::Service', function () {
 						fields: [
 							{
 								path: 'store1',
+								type: 'string',
 							},
 							{
 								path: 'store2',
+								type: 'string',
 							},
 						],
 					},
@@ -736,9 +742,11 @@ describe('@bmoor-modeling::Service', function () {
 								fields: [
 									{
 										path: 'field1',
+										type: 'string',
 									},
 									{
 										path: 'field3',
+										type: 'number',
 									},
 								],
 							},
@@ -982,9 +990,11 @@ describe('@bmoor-modeling::Service', function () {
 								fields: [
 									{
 										path: 'store1',
+										type: 'string',
 									},
 									{
 										path: 'store2',
+										type: 'number',
 									},
 								],
 							},
@@ -1065,9 +1075,11 @@ describe('@bmoor-modeling::Service', function () {
 						fields: [
 							{
 								path: 'field1',
+								type: 'string',
 							},
 							{
 								path: 'field3',
+								type: 'number',
 							},
 						],
 					},
@@ -1285,9 +1297,11 @@ describe('@bmoor-modeling::Service', function () {
 						fields: [
 							{
 								path: 'store1',
+								type: 'string',
 							},
 							{
 								path: 'store2',
+								type: 'string',
 							},
 						],
 					},
@@ -1383,9 +1397,11 @@ describe('@bmoor-modeling::Service', function () {
 						fields: [
 							{
 								path: 'store1',
+								type: 'string',
 							},
 							{
 								path: 'store2',
+								type: 'number',
 							},
 						],
 					},
@@ -1466,9 +1482,11 @@ describe('@bmoor-modeling::Service', function () {
 						fields: [
 							{
 								path: 'field1',
+								type: 'string',
 							},
 							{
 								path: 'field3',
+								type: 'number',
 							},
 						],
 					},
@@ -1609,9 +1627,11 @@ describe('@bmoor-modeling::Service', function () {
 						fields: [
 							{
 								path: 'store1',
+								type: 'string',
 							},
 							{
 								path: 'store2',
+								type: 'number',
 							},
 						],
 					},
@@ -1691,9 +1711,11 @@ describe('@bmoor-modeling::Service', function () {
 								fields: [
 									{
 										path: 'field1',
+										type: 'string',
 									},
 									{
 										path: 'field3',
+										type: 'number',
 									},
 								],
 							},
@@ -1790,9 +1812,11 @@ describe('@bmoor-modeling::Service', function () {
 								fields: [
 									{
 										path: 'field1',
+										type: 'string',
 									},
 									{
 										path: 'field3',
+										type: 'number',
 									},
 								],
 							},
@@ -1814,6 +1838,67 @@ describe('@bmoor-modeling::Service', function () {
 				expect(myStub.getCall(0).args[2]).to.deep.equal({
 					sort: 'field',
 				});
+			});
+
+			it('should tell the adapter how fields are stored', async function () {
+				const service = new Service(
+					new Model(serverCtx, {
+						reference: 'junk',
+						structure: {
+							id: 'id',
+							tags: 'tags',
+							scores: 'scores',
+						},
+						storage: {
+							id: 'id',
+							tags: 'tags',
+							scores: 'scores',
+						},
+						info: {
+							id: {
+								type: 'string',
+								primary: true,
+							},
+							tags: {
+								type: 'string',
+								isMany: true,
+							},
+							scores: {
+								type: 'json',
+								storage: 'string',
+								isMany: true,
+							},
+						},
+					}),
+					{
+						adapter,
+					},
+				);
+
+				const myStub = stub(adapter, 'read').resolves([]);
+
+				await service.select(callCtx, {});
+
+				expect(myStub.getCall(0).args[1].select.models).to.deep.equal([
+					{
+						name: 'junk',
+						fields: [
+							{
+								path: 'id',
+								type: 'string',
+							},
+							{
+								path: 'tags',
+								type: 'string',
+								isMany: true,
+							},
+							{
+								path: 'scores',
+								type: 'string',
+							},
+						],
+					},
+				]);
 			});
 
 			it('should build where, sort, and offset from model paths', async function () {
@@ -1892,9 +1977,11 @@ describe('@bmoor-modeling::Service', function () {
 								fields: [
 									{
 										path: 'store1',
+										type: 'string',
 									},
 									{
 										path: 'store2',
+										type: 'number',
 									},
 								],
 							},
@@ -2099,9 +2186,11 @@ describe('@bmoor-modeling::Service', function () {
 								fields: [
 									{
 										path: 'store1',
+										type: 'string',
 									},
 									{
 										path: 'store2',
+										type: 'number',
 									},
 								],
 							},
@@ -2208,9 +2297,11 @@ describe('@bmoor-modeling::Service', function () {
 								fields: [
 									{
 										path: 'store1',
+										type: 'string',
 									},
 									{
 										path: 'store2',
+										type: 'number',
 									},
 								],
 							},

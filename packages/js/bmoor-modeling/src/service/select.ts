@@ -5,6 +5,7 @@ import {Path} from '@bmoor/path';
 import type {ModelInterface} from '../model.interface.ts';
 import type {ModelFieldInterface} from '../model/field.interface.ts';
 import type {
+	RequestField,
 	RequestModel,
 	RequestRead,
 	RequestSelect,
@@ -19,9 +20,23 @@ import type {
 export function getStorageModel(model: ModelInterface): RequestModel {
 	return {
 		name: model.getReference(),
-		fields: model.getFields().map((field) => ({
-			path: field.getStoragePath(),
-		})),
+		fields: model.getFields().map((field) => {
+			const info = field.getInfo();
+			const rtn: RequestField = {
+				path: field.getStoragePath(),
+			};
+
+			if (info.storage || info.type) {
+				rtn.type = info.storage || info.type;
+			}
+
+			// a converter gets the whole list, so what it returns isn't many anymore
+			if (info.isMany && (!info.storage || info.storage === info.type)) {
+				rtn.isMany = true;
+			}
+
+			return rtn;
+		}),
 	};
 }
 

@@ -1,0 +1,50 @@
+{
+  "name": "@bmoor/adapter-file",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "File storage for modeling services: json, csv and parquet",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "bmoor-source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+ssh://git@github.com/b-heilman/bmoor-united.git"
+  },
+  "author": "Brian Heilman",
+  "license": "MIT",
+  "bugs": {
+    "url": "https://github.com/b-heilman/bmoor-united/issues"
+  },
+  "homepage": "https://github.com/b-heilman/bmoor-united/blob/main/packages/js/bmoor-adapter-file/README.md",
+  "dependencies": {
+    "@bmoor/adapter-memory": "^1.0.0",
+    "@bmoor/context": "^1.0.0",
+    "@bmoor/error": "^1.0.0",
+    "@bmoor/modeling": "^1.0.0",
+    "@bmoor/path": "^1.0.0",
+    "hyparquet": "^1.35.3",
+    "hyparquet-writer": "^0.18.12"
+  },
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "lint": "eslint --fix ./src",
+    "test": "mocha --recursive \"./src/**/*.spec.ts\""
+  },
+  "keywords": [
+    "modeling",
+    "adapter",
+    "file",
+    "json",
+    "csv",
+    "parquet"
+  ]
+}

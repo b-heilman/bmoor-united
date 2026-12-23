@@ -330,9 +330,11 @@ type Query {
 							fields: [
 								{
 									path: 'foo',
+									type: 'string',
 								},
 								{
 									path: 'bar',
+									type: 'number',
 								},
 							],
 						},
@@ -362,15 +364,20 @@ type Query {
 							fields: [
 								{
 									path: 'id',
+									type: 'string',
 								},
 								{
 									path: 'otherId',
+									type: 'string',
 								},
 								{
 									path: 'mount',
+									type: 'object',
+									isMany: true,
 								},
 								{
 									path: 'parent',
+									type: 'object',
 								},
 							],
 						},
@@ -400,9 +407,11 @@ type Query {
 							fields: [
 								{
 									path: 'hello',
+									type: 'string',
 								},
 								{
 									path: 'world',
+									type: 'number',
 								},
 							],
 						},
@@ -444,9 +453,11 @@ type Query {
 							fields: [
 								{
 									path: 'foo',
+									type: 'string',
 								},
 								{
 									path: 'bar',
+									type: 'number',
 								},
 							],
 						},
@@ -564,9 +575,11 @@ type Query {
 							fields: [
 								{
 									path: 'foo',
+									type: 'string',
 								},
 								{
 									path: 'bar',
+									type: 'number',
 								},
 							],
 						},
@@ -592,9 +605,11 @@ type Query {
 							fields: [
 								{
 									path: 'hello',
+									type: 'string',
 								},
 								{
 									path: 'world',
+									type: 'number',
 								},
 							],
 						},
@@ -620,15 +635,20 @@ type Query {
 							fields: [
 								{
 									path: 'id',
+									type: 'string',
 								},
 								{
 									path: 'otherId',
+									type: 'string',
 								},
 								{
 									path: 'mount',
+									type: 'object',
+									isMany: true,
 								},
 								{
 									path: 'parent',
+									type: 'object',
 								},
 							],
 						},
@@ -686,9 +706,11 @@ type Query {
 							fields: [
 								{
 									path: 'foo',
+									type: 'string',
 								},
 								{
 									path: 'bar',
+									type: 'number',
 								},
 							],
 						},

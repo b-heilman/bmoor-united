@@ -3,6 +3,8 @@ export type RequestParameters = Record<string, unknown>;
 export interface RequestField {
 	as?: string;
 	path: string;
+	type?: string; // how it's stored, for storage that has no types of its own
+	isMany?: boolean;
 }
 
 export interface RequestModel {
@@ -103,6 +105,7 @@ export interface RequestUpdate extends RequestCreate {
 export interface RequestDelete {
 	model: {
 		name: string;
+		fields?: RequestField[];
 	};
 	where?: RequestWhereExpression;
 }

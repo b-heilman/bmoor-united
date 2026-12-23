@@ -1,0 +1,45 @@
+{
+  "name": "@bmoor/adapter-s3",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "S3 storage for modeling services",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "bmoor-source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+ssh://git@github.com/b-heilman/bmoor-united.git"
+  },
+  "author": "Brian Heilman",
+  "license": "MIT",
+  "bugs": {
+    "url": "https://github.com/b-heilman/bmoor-united/issues"
+  },
+  "homepage": "https://github.com/b-heilman/bmoor-united/blob/main/packages/js/bmoor-adapter-s3/README.md",
+  "dependencies": {
+    "@bmoor/adapter-file": "^1.0.0",
+    "@bmoor/modeling": "^1.0.0"
+  },
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "lint": "eslint --fix ./src",
+    "test": "mocha --recursive \"./src/**/*.spec.ts\""
+  },
+  "keywords": [
+    "modeling",
+    "adapter",
+    "s3"
+  ],
+  "devDependencies": {
+    "@bmoor/context": "^1.0.0"
+  }
+}
