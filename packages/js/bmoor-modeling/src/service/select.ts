@@ -18,9 +18,14 @@ import type {
 } from './select.interface.ts';
 
 export function getStorageModel(model: ModelInterface): RequestModel {
+	// a mount is read through its relationship, it's never stored
+	const fields = model
+		.getFields()
+		.filter((field) => !model.getMountRelationship(field.getReference()));
+
 	return {
 		name: model.getReference(),
-		fields: model.getFields().map((field) => {
+		fields: fields.map((field) => {
 			const info = field.getInfo();
 			const rtn: RequestField = {
 				path: field.getStoragePath(),
@@ -107,6 +112,27 @@ function findField(
 	});
 }
 
+// a filter has one value, but a list path expects a list for each of its []
+function wrapValue(path: string, value: unknown): unknown {
+	let rtn = value;
+
+	if (!Array.isArray(value)) {
+		for (let i = 1, c = path.split('[]').length; i < c; i++) {
+			rtn = [rtn];
+		}
+	}
+
+	return rtn;
+}
+
+function unwrapValue(value: unknown, original: unknown): unknown {
+	if (Array.isArray(value) && !Array.isArray(original)) {
+		return value.flat(Infinity)[0];
+	} else {
+		return value;
+	}
+}
+
 // run the value through the model's deflate so storage converters apply
 function toStorageValue(
 	model: ModelInterface,
@@ -114,9 +140,9 @@ function toStorageValue(
 	value: unknown,
 ): unknown {
 	const datum = {};
-	field.write(datum, value);
+	field.write(datum, wrapValue(field.getPath(), value));
 
-	return field.readStorage(model.deflate(datum));
+	return unwrapValue(field.readStorage(model.deflate(datum)), value);
 }
 
 function buildWhere(
@@ -221,9 +247,10 @@ export function fromExternalValue(
 	value: unknown,
 ): unknown {
 	const datum = {};
-	new Path(field.getExternalPath()).write(datum, value);
+	const path = field.getExternalPath();
+	new Path(path).write(datum, wrapValue(path, value));
 
-	return field.read(model.fromInflated(datum));
+	return unwrapValue(field.read(model.fromInflated(datum)), value);
 }
 
 function fromExternalWhere(

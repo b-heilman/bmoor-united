@@ -1,0 +1,49 @@
+{
+  "name": "@bmoor/adapter-sql",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Postgres and sqlite storage for modeling services",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "bmoor-source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+ssh://git@github.com/b-heilman/bmoor-united.git"
+  },
+  "author": "Brian Heilman",
+  "license": "MIT",
+  "bugs": {
+    "url": "https://github.com/b-heilman/bmoor-united/issues"
+  },
+  "homepage": "https://github.com/b-heilman/bmoor-united/blob/main/packages/js/bmoor-adapter-sql/README.md",
+  "dependencies": {
+    "@bmoor/context": "^1.0.0",
+    "@bmoor/error": "^1.0.0",
+    "@bmoor/modeling": "^1.0.0"
+  },
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "lint": "eslint --fix ./src",
+    "test": "mocha --recursive \"./src/**/*.spec.ts\""
+  },
+  "keywords": [
+    "modeling",
+    "adapter",
+    "sql",
+    "postgres",
+    "sqlite"
+  ],
+  "devDependencies": {
+    "@bmoor/adapter-memory": "^1.0.0",
+    "@electric-sql/pglite": "^0.6.4"
+  }
+}

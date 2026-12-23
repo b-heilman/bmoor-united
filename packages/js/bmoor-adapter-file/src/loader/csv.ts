@@ -1,9 +1,9 @@
 import {create} from '@bmoor/error';
+import {isList, isStructured} from '@bmoor/modeling';
 import type {RequestField} from '@bmoor/modeling';
 import {Path} from '@bmoor/path';
 
 import type {LoaderInterface, LoaderTable} from '../loader.interface.ts';
-import {isList, isStructured} from '../values.ts';
 
 // an empty cell is undefined, only a quoted one ("") is empty text
 function parseLines(content: string): string[][] {

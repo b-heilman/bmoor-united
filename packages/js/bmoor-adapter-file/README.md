@@ -35,7 +35,7 @@ await authors.create(callCtx, [{id: 'a-1', name: 'Bob'}]);
 
 Values are forced to the field's type (its `storage` type if it has one) when a file is read
 and before it's written. A value that can't be, like `abc` for a number, throws
-`BM_ADAPTER_FILE_TYPE` and nothing is written.
+`BM_MODELING_VALUE_TYPE` and nothing is written.
 
 | Type | Takes |
 | --- | --- |

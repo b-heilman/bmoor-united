@@ -122,7 +122,7 @@ async read(ctx, request) {
 }
 ```
 
-`buildMatcher(where)`, `sortRows` and `offsetRows` are the steps on their own, so an
+`buildMatcher(where, fields)`, `sortRows` and `offsetRows` are the steps on their own, so an
 adapter can use the matcher to find the rows to update or delete. How they behave:
 
 - Rows can be nested (`{owner: {name: 'Ann'}}`) or flat by storage path
@@ -130,7 +130,8 @@ adapter can use the matcher to find the rows to update or delete. How they behav
   They come back as they went in, and a service expects nested ones.
 - `eq` with null matches null and missing values. An undefined value matches nothing.
 - Types don't mix: `'10'` never matches `10`, so turn text into numbers first.
-- Lists (`tags[].name`) match if any item does.
+- Lists (`tags[].name`, or a field with `isMany`) match if any item does. `buildMatcher` needs
+  the request's `fields` to know about `isMany`.
 - Nulls sort first ascending, last descending.
 - No `where` matches every row, an empty `or` matches none.
 - Joins aren't supported yet and throw.
@@ -152,6 +153,9 @@ storage: {
 	tags_json: 'tags',
 },
 ```
+
+A list has to be a list in every structure: `tags[].name` can be stored as `tag_names[]` or
+`labels[].text`, but `new Model` throws for `tag_names`.
 
 Every model needs a primary field, `new Model` throws without one. Mark several fields
 `primary` for a composite key.

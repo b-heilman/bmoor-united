@@ -2,12 +2,14 @@ import {create} from '@bmoor/error';
 import {Path} from '@bmoor/path';
 
 import type {
+	RequestField,
 	RequestRead,
 	RequestSelect,
 	RequestSort,
 	RequestWhereExpression,
 } from '../request.interface.ts';
 import type {RowMatcher} from './rows.interface.ts';
+import {isList} from './values.ts';
 
 // for adapters that can't query on their own.  A row is one model's datum, so series is
 // ignored in here
@@ -48,9 +50,12 @@ function compareValues(a: unknown, b: unknown): number {
 
 // rows can be nested ({a: {b: 1}}) or flat by storage path ({'a.b': 1}).  It always
 // returns a list, because a list path (a[].b) has many values
-function buildReader(path: string): (row: object) => unknown[] {
+function buildReader(
+	path: string,
+	isMany?: boolean,
+): (row: object) => unknown[] {
 	const reader = new Path(path);
-	const isList = path.indexOf('[]') !== -1;
+	const isListed = isMany || path.indexOf('[]') !== -1;
 
 	return function (row: object): unknown[] {
 		let value = null;
@@ -60,7 +65,7 @@ function buildReader(path: string): (row: object) => unknown[] {
 			value = reader.read(<Record<string, unknown>>row);
 		}
 
-		if (isList && Array.isArray(value)) {
+		if (isListed && Array.isArray(value)) {
 			return value.flat(Infinity).map(toComparable);
 		} else {
 			return [toComparable(value)];
@@ -129,13 +134,20 @@ function buildIn(
 
 // builds once so the paths aren't parsed again for every row.  No where matches everything,
 // but an empty or matches nothing: deleting an empty list of ids can come in as one
-export function buildMatcher(where?: RequestWhereExpression): RowMatcher {
+export function buildMatcher(
+	where?: RequestWhereExpression,
+	fields: RequestField[] = [],
+): RowMatcher {
 	if (where) {
+		const lists = fields.filter(isList).map((field) => field.path);
 		const matchers = where.conditions.map((condition): RowMatcher => {
 			if ('conditions' in condition) {
-				return buildMatcher(condition);
+				return buildMatcher(condition, fields);
 			} else {
-				const read = buildReader(condition.path);
+				const read = buildReader(
+					condition.path,
+					lists.includes(condition.path),
+				);
 
 				let compare = null;
 				if (condition.operator === 'in') {
@@ -194,27 +206,39 @@ export function sortRows<T extends object>(
 	}
 }
 
+export function readOffset(offset: RequestSelect['offset']): {
+	start: number;
+	limit: number;
+} {
+	const start = Number(offset.start || 0);
+	const limit = offset.limit;
+
+	if (
+		!Number.isInteger(start) ||
+		!Number.isInteger(limit) ||
+		start < 0 ||
+		limit < 0
+	) {
+		throw create('invalid offset', {
+			code: 'BM_MODELING_ROWS_OFFSET',
+			context: {
+				offset,
+			},
+		});
+	}
+
+	return {
+		start,
+		limit,
+	};
+}
+
 export function offsetRows<T extends object>(
 	rows: T[],
 	offset?: RequestSelect['offset'],
 ): T[] {
 	if (offset) {
-		const start = Number(offset.start || 0);
-		const limit = offset.limit;
-
-		if (
-			!Number.isInteger(start) ||
-			!Number.isInteger(limit) ||
-			start < 0 ||
-			limit < 0
-		) {
-			throw create('invalid offset', {
-				code: 'BM_MODELING_ROWS_OFFSET',
-				context: {
-					offset,
-				},
-			});
-		}
+		const {start, limit} = readOffset(offset);
 
 		return rows.slice(start, start + limit);
 	} else {
@@ -239,7 +263,9 @@ export function selectRows<T extends object>(
 		});
 	}
 
-	const matched = rows.filter(buildMatcher(request.where));
+	const matched = rows.filter(
+		buildMatcher(request.where, select.models[0].fields),
+	);
 
 	return offsetRows(sortRows(matched, select.sorts), select.offset);
 }

@@ -6,11 +6,11 @@ import {
 import type {SchemaElement, SchemaTree} from 'hyparquet';
 import {parquetWriteBuffer} from 'hyparquet-writer';
 
+import {isList} from '@bmoor/modeling';
 import type {RequestField} from '@bmoor/modeling';
 import {Path, pathToKeys, stripList} from '@bmoor/path';
 
 import type {LoaderInterface, LoaderTable} from '../loader.interface.ts';
-import {isList} from '../values.ts';
 import type {ParquetLoaderSettings} from './parquet.interface.ts';
 
 interface ParquetColumn {

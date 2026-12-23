@@ -84,6 +84,10 @@ function findConverter(
 	return fn;
 }
 
+function countLists(path: string): number {
+	return path.split('[]').length - 1;
+}
+
 function reduceMapings(
 	model: Model,
 	structure: Record<string, string>,
@@ -102,6 +106,21 @@ function reduceMapings(
 					model: model.getReference(),
 					field: ref,
 					target,
+				},
+			});
+		}
+
+		// without a list on both sides the values have nowhere to go, and there'd be no way
+		// to match them up with the other properties of their item
+		if (countLists(path) !== countLists(field.getPath())) {
+			throw create('structure does not have the same lists', {
+				code: 'BM_MODELING_LIST_MISMATCH',
+				context: {
+					model: model.getReference(),
+					field: ref,
+					target,
+					path: field.getPath(),
+					targetPath: path,
 				},
 			});
 		}
@@ -347,8 +366,9 @@ export class Model<
 		for (const field of Object.values(this.fields)) {
 			const path = field.getStoragePath();
 			const value = field.readStorage(datum);
+			const isMount = this.getMountRelationship(field.getReference());
 
-			if (value !== undefined) {
+			if (value !== undefined && !isMount) {
 				rtn[path] = value;
 			}
 		}

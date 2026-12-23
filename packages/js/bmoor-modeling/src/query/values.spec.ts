@@ -2,7 +2,7 @@ import {expect} from 'chai';
 
 import {fitRow, fitValue} from './values.ts';
 
-describe('@bmoor/adapter-file :: values', function () {
+describe('@bmoor/modeling :: query/values', function () {
 	describe('::fitValue', function () {
 		function fitAll(type: string, values: unknown[]): unknown[] {
 			const field = {

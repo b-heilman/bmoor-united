@@ -1840,6 +1840,92 @@ describe('@bmoor-modeling::Service', function () {
 				});
 			});
 
+			it('should filter on one value of a list', async function () {
+				const service = new Service(
+					new Model(serverCtx, {
+						reference: 'junk',
+						structure: [
+							{
+								path: 'id',
+								ref: 'id',
+							},
+							{
+								path: 'tags[].name',
+								ref: 'tag',
+							},
+						],
+						external: [
+							{
+								path: 'id',
+								ref: 'id',
+							},
+							{
+								path: 'labels[].text',
+								ref: 'tag',
+							},
+						],
+						storage: [
+							{
+								path: 'id',
+								ref: 'id',
+							},
+							{
+								path: 'names[].value',
+								ref: 'tag',
+							},
+						],
+						info: {
+							id: {
+								type: 'string',
+								primary: true,
+							},
+							tag: {
+								type: 'string',
+							},
+						},
+					}),
+					{
+						adapter,
+					},
+				);
+
+				const myStub = stub(adapter, 'read').resolves([]);
+
+				await service.externalSelect(callCtx, {
+					where: {
+						conditions: [
+							{
+								path: 'labels[].text',
+								operator: 'eq',
+								value: 'blue',
+							},
+							{
+								path: 'labels[].text',
+								operator: 'in',
+								value: ['blue', null],
+							},
+						],
+					},
+				});
+
+				expect(myStub.getCall(0).args[1].where).to.deep.equal({
+					conditions: [
+						{
+							series: 'junk',
+							path: 'names[].value',
+							operator: 'eq',
+							value: 'blue',
+						},
+						{
+							series: 'junk',
+							path: 'names[].value',
+							operator: 'in',
+							value: ['blue', null],
+						},
+					],
+				});
+			});
+
 			it('should tell the adapter how fields are stored', async function () {
 				const service = new Service(
 					new Model(serverCtx, {

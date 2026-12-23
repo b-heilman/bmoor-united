@@ -94,7 +94,7 @@ export class MemoryAdapter<
 		const delta = request.params[0];
 		const changes = Object.assign(clearLists(delta), delta);
 		const matched = this.getRows(request.model.name).filter(
-			buildMatcher(request.where),
+			buildMatcher(request.where, request.model.fields),
 		);
 
 		for (const row of matched) {
@@ -110,7 +110,7 @@ export class MemoryAdapter<
 		request: RequestDelete,
 	): Promise<number> {
 		const rows = this.getRows(request.model.name);
-		const matches = buildMatcher(request.where);
+		const matches = buildMatcher(request.where, request.model.fields);
 		const kept = rows.filter((row) => !matches(row));
 
 		this.tables.set(request.model.name, kept);

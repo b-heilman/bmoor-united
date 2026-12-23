@@ -5,6 +5,7 @@ export type * from './hook.interface.ts';
 export type * from './hooker.interface.ts';
 export type * from './model.interface.ts';
 export type * from './query/rows.interface.ts';
+export type * from './query/statement.interface.ts';
 export type * from './request.interface.ts';
 export type * from './service.interface.ts';
 export type * from './service/adapter.interface.ts';
@@ -27,9 +28,12 @@ export {ModelContext} from './model/context.ts';
 export {
 	buildMatcher,
 	offsetRows,
+	readOffset,
 	selectRows,
 	sortRows,
 } from './query/rows.ts';
+export {QueryStatement} from './query/statement.ts';
+export {fitRow, fitValue, isList, isStructured} from './query/values.ts';
 export {Service} from './service.ts';
 export {fromExternalValue} from './service/select.ts';
 export {types} from './typing.ts';

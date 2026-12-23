@@ -370,15 +370,6 @@ type Query {
 									path: 'otherId',
 									type: 'string',
 								},
-								{
-									path: 'mount',
-									type: 'object',
-									isMany: true,
-								},
-								{
-									path: 'parent',
-									type: 'object',
-								},
 							],
 						},
 					],
@@ -640,15 +631,6 @@ type Query {
 								{
 									path: 'otherId',
 									type: 'string',
-								},
-								{
-									path: 'mount',
-									type: 'object',
-									isMany: true,
-								},
-								{
-									path: 'parent',
-									type: 'object',
 								},
 							],
 						},

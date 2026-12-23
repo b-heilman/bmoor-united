@@ -1,6 +1,7 @@
 import {create} from '@bmoor/error';
-import type {RequestField} from '@bmoor/modeling';
 import {Path, explode} from '@bmoor/path';
+
+import type {RequestField} from '../request.interface.ts';
 
 export function isList(field: RequestField): boolean {
 	return field.isMany || field.path.indexOf('[]') !== -1;
@@ -16,7 +17,7 @@ function hasOwn(row: object, key: string): boolean {
 
 function failType(field: RequestField, value: unknown) {
 	return create('value does not fit its type', {
-		code: 'BM_ADAPTER_FILE_TYPE',
+		code: 'BM_MODELING_VALUE_TYPE',
 		context: {
 			path: field.path,
 			type: field.type,

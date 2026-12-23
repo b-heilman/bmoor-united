@@ -3,6 +3,7 @@ import {basename} from 'node:path';
 import {MemoryAdapter} from '@bmoor/adapter-memory';
 import type {ContextSecurityInterface} from '@bmoor/context';
 import {create} from '@bmoor/error';
+import {fitRow} from '@bmoor/modeling';
 import type {
 	RequestCreate,
 	RequestDelete,
@@ -19,7 +20,6 @@ import type {LoaderInterface, LoaderTable} from './loader.interface.ts';
 import {CsvLoader} from './loader/csv.ts';
 import {JsonLoader} from './loader/json.ts';
 import {ParquetLoader} from './loader/parquet.ts';
-import {fitRow} from './values.ts';
 
 type ModelRequest = RequestDelete['model'];
 

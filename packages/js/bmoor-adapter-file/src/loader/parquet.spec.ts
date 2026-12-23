@@ -3,7 +3,8 @@ import {parquetMetadata} from 'hyparquet';
 import {parquetWriteBuffer} from 'hyparquet-writer';
 import {gunzipSync, gzipSync} from 'node:zlib';
 
-import {fitRow} from '../values.ts';
+import {fitRow} from '@bmoor/modeling';
+
 import {ParquetLoader} from './parquet.ts';
 
 describe('@bmoor/adapter-file :: ParquetLoader', function () {

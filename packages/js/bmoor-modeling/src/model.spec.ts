@@ -126,6 +126,115 @@ describe('@bmoor-modeling::Model', function () {
 			expect(res.contexts[0].code).to.equal('BM_MODELING_NO_INFO');
 		});
 
+		it('should fail when a list is not a list in the other structure', function () {
+			const res = [];
+			const paths = [
+				['tags[].name', 'tag_names'],
+				['tags', 'tag_names[]'],
+				['a[].b[].c', 'a[].c'],
+			];
+
+			for (const [path, other] of paths) {
+				for (const target of ['storage', 'external']) {
+					try {
+						new Model(ctx, {
+							reference: 'junk',
+							structure: [
+								{
+									path: 'id',
+									ref: 'id',
+								},
+								{
+									path,
+									ref: 'tag',
+								},
+							],
+							[target]: [
+								{
+									path: 'id',
+									ref: 'id',
+								},
+								{
+									path: other,
+									ref: 'tag',
+								},
+							],
+							info: {
+								id: {
+									type: 'string',
+									primary: true,
+								},
+								tag: {
+									type: 'string',
+								},
+							},
+						});
+					} catch (ex) {
+						res.push(ex.contexts[0].code);
+					}
+				}
+			}
+
+			expect(res).to.deep.equal(
+				new Array(6).fill('BM_MODELING_LIST_MISMATCH'),
+			);
+		});
+
+		it('should keep the properties of a list item together', function () {
+			const model = new Model(ctx, {
+				reference: 'junk',
+				structure: [
+					{
+						path: 'tags[].id',
+						ref: 'id',
+					},
+					{
+						path: 'tags[].name',
+						ref: 'name',
+					},
+				],
+				storage: [
+					{
+						path: 'tag_ids[]',
+						ref: 'id',
+					},
+					{
+						path: 'tag_names[]',
+						ref: 'name',
+					},
+				],
+				info: {
+					id: {
+						type: 'number',
+						primary: true,
+					},
+					name: {
+						type: 'string',
+					},
+				},
+			});
+			const datum = {
+				tags: [
+					{
+						id: 1,
+						name: 'red',
+					},
+					{
+						id: 2,
+						name: 'blue',
+					},
+				],
+			};
+
+			const res = model.deflate(datum);
+
+			expect(res).to.deep.equal({
+				tag_ids: [1, 2],
+				tag_names: ['red', 'blue'],
+			});
+			expect(model.fromDeflated(res)).to.deep.equal(datum);
+		});
+
 		it('should fail without a primary field', function () {
 			let res = null;
 			try {
