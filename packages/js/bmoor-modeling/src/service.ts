@@ -22,6 +22,7 @@ import {
 	fromExternalSelect,
 	getStorageModel,
 	idWhere,
+	refWhere,
 } from './service/select.ts';
 
 // checks every item and throws once with all of the errors, each naming its field
@@ -397,14 +398,7 @@ export class Service<
 				this.settings.adapter.update(ctx, {
 					model: getStorageModel(model),
 					params: [model.implodeStorage(this.deflate(ctx, change.delta))],
-					where: {
-						conditions: model.getPrimaryFields().map((field) => ({
-							series: model.getReference(),
-							path: field.getStoragePath(),
-							operator: 'eq',
-							value: field.read(change.ref),
-						})),
-					},
+					where: refWhere(model, change.ref),
 				}),
 			),
 		);

@@ -811,6 +811,54 @@ describe('@bmoor-modeling::Service', function () {
 				});
 			});
 
+			it('should convert the reference for storage', async function () {
+				const service = new Service(
+					new Model(serverCtx, {
+						reference: 'junk',
+						structure: {
+							key: 'key',
+							name: 'name',
+						},
+						storage: {
+							key: 'key',
+							name: 'name',
+						},
+						info: {
+							key: {
+								type: 'json',
+								storage: 'string',
+								primary: true,
+							},
+							name: {
+								type: 'string',
+							},
+						},
+					}),
+					{
+						adapter,
+					},
+				);
+
+				const myStub = stub(adapter, 'read').resolves([]);
+
+				await service.read(callCtx, {
+					key: {
+						a: 1,
+					},
+				});
+
+				expect(myStub.getCall(0).args[1].where).to.deep.equal({
+					conditions: [
+						{
+							series: 'junk',
+							path: 'key',
+							operator: 'in',
+							value: ['{"a":1}'],
+						},
+					],
+				});
+			});
+
 			it('should not call the adapter without references', async function () {
 				const service = new Service(
 					new Model(serverCtx, {
@@ -1186,6 +1234,61 @@ describe('@bmoor-modeling::Service', function () {
 				});
 			});
 
+			it('should convert the reference for storage', async function () {
+				const service = new Service(
+					new Model(serverCtx, {
+						reference: 'junk',
+						structure: {
+							key: 'key',
+							name: 'name',
+						},
+						storage: {
+							key: 'key',
+							name: 'name',
+						},
+						info: {
+							key: {
+								type: 'json',
+								storage: 'string',
+								primary: true,
+							},
+							name: {
+								type: 'string',
+							},
+						},
+					}),
+					{
+						adapter,
+					},
+				);
+
+				const myStub = stub(adapter, 'update').resolves([]);
+
+				await service.update(callCtx, [
+					{
+						ref: {
+							key: {
+								a: 1,
+							},
+						},
+						delta: {
+							name: 'x',
+						},
+					},
+				]);
+
+				expect(myStub.getCall(0).args[1].where).to.deep.equal({
+					conditions: [
+						{
+							series: 'junk',
+							path: 'key',
+							operator: 'eq',
+							value: '{"a":1}',
+						},
+					],
+				});
+			});
+
 			it('should skip validation without an update schema', async function () {
 				const myValidator = new Validator();
 				const myStub = stub(myValidator, 'validateSchema').resolves([
@@ -1500,6 +1603,56 @@ describe('@bmoor-modeling::Service', function () {
 							},
 						],
 					},
+				});
+			});
+
+			it('should convert the reference for storage', async function () {
+				const service = new Service(
+					new Model(serverCtx, {
+						reference: 'junk',
+						structure: {
+							key: 'key',
+							name: 'name',
+						},
+						storage: {
+							key: 'key',
+							name: 'name',
+						},
+						info: {
+							key: {
+								type: 'json',
+								storage: 'string',
+								primary: true,
+							},
+							name: {
+								type: 'string',
+							},
+						},
+					}),
+					{
+						adapter,
+					},
+				);
+
+				const myStub = stub(adapter, 'delete').resolves(1);
+
+				await service.delete(callCtx, [
+					{
+						key: {
+							a: 1,
+						},
+					},
+				]);
+
+				expect(myStub.getCall(0).args[1].where).to.deep.equal({
+					conditions: [
+						{
+							series: 'junk',
+							path: 'key',
+							operator: 'in',
+							value: ['{"a":1}'],
+						},
+					],
 				});
 			});
 

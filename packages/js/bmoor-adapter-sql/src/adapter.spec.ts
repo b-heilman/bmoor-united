@@ -304,6 +304,11 @@ for (const database of databases) {
 					['scores', 'eq', 20],
 					['scores', 'gt', 5],
 					['scores', 'lt', 1],
+					['tags[].name', 'eq', null],
+					['tags[].name', 'in', ['red', null]],
+					['scores', 'eq', null],
+					['scores', 'eq', [1, 20]],
+					['scores', 'in', [[1, 20], 1]],
 				];
 
 				for (const [path, operator, value] of conditions) {

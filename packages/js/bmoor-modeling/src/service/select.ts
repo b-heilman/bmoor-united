@@ -45,6 +45,54 @@ export function getStorageModel(model: ModelInterface): RequestModel {
 	};
 }
 
+// a filter has one value, but a list path expects a list for each of its []
+function wrapValue(path: string, value: unknown): unknown {
+	let rtn = value;
+
+	if (!Array.isArray(value)) {
+		for (let i = 1, c = path.split('[]').length; i < c; i++) {
+			rtn = [rtn];
+		}
+	}
+
+	return rtn;
+}
+
+function unwrapValue(value: unknown, original: unknown): unknown {
+	if (Array.isArray(value) && !Array.isArray(original)) {
+		return value.flat(Infinity)[0];
+	} else {
+		return value;
+	}
+}
+
+// run the value through the model's deflate so storage converters apply
+function toStorageValue(
+	model: ModelInterface,
+	field: ModelFieldInterface,
+	value: unknown,
+): unknown {
+	const datum = {};
+	field.write(datum, wrapValue(field.getPath(), value));
+
+	return unwrapValue(field.readStorage(model.deflate(datum)), value);
+}
+
+// ids are filters too, so they're converted like any other value
+export function refWhere(
+	model: ModelInterface,
+	ref: DynamicObject,
+): RequestWhereExpression {
+	return {
+		conditions: model.getPrimaryFields().map((field) => ({
+			series: model.getReference(),
+			path: field.getStoragePath(),
+			operator: 'eq',
+			value: toStorageValue(model, field, field.read(ref)),
+		})),
+	};
+}
+
 // one primary key is a simple in, a composite key needs each id matched as a group
 export function idWhere(
 	model: ModelInterface,
@@ -61,22 +109,18 @@ export function idWhere(
 					series: model.getReference(),
 					path: field.getStoragePath(),
 					operator: 'in',
-					value: ids.map((id) => field.read(id)),
+					value: ids.map((id) =>
+						toStorageValue(model, field, field.read(id)),
+					),
 				},
 			],
 		};
 	} else {
 		return {
 			join: 'or',
-			conditions: ids.map((id) => ({
-				join: 'and',
-				conditions: fields.map((field) => ({
-					series: model.getReference(),
-					path: field.getStoragePath(),
-					operator: 'eq',
-					value: field.read(id),
-				})),
-			})),
+			conditions: ids.map((id) =>
+				Object.assign({join: 'and'}, refWhere(model, id)),
+			),
 		};
 	}
 }
@@ -110,39 +154,6 @@ function findField(
 			external,
 		},
 	});
-}
-
-// a filter has one value, but a list path expects a list for each of its []
-function wrapValue(path: string, value: unknown): unknown {
-	let rtn = value;
-
-	if (!Array.isArray(value)) {
-		for (let i = 1, c = path.split('[]').length; i < c; i++) {
-			rtn = [rtn];
-		}
-	}
-
-	return rtn;
-}
-
-function unwrapValue(value: unknown, original: unknown): unknown {
-	if (Array.isArray(value) && !Array.isArray(original)) {
-		return value.flat(Infinity)[0];
-	} else {
-		return value;
-	}
-}
-
-// run the value through the model's deflate so storage converters apply
-function toStorageValue(
-	model: ModelInterface,
-	field: ModelFieldInterface,
-	value: unknown,
-): unknown {
-	const datum = {};
-	field.write(datum, wrapValue(field.getPath(), value));
-
-	return unwrapValue(field.readStorage(model.deflate(datum)), value);
 }
 
 function buildWhere(

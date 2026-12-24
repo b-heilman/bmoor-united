@@ -127,12 +127,16 @@ class SqlWriter {
 			// items are compared one by one, none of them are a list
 			return '1 = 0';
 		} else if (isList(field)) {
-			let param = null;
-			if (value !== null) {
-				param = this.addParam(dialect.toItem(fitValue(field, value)));
-			}
+			if (value === null) {
+				// either there's no list, or there's a null in it
+				return `(${column} IS NULL OR ${dialect.anyItem(column, comparison, null)})`;
+			} else {
+				const param = this.addParam(
+					dialect.toItem(fitValue(field, value)),
+				);
 
-			return dialect.anyItem(column, comparison, param);
+				return dialect.anyItem(column, comparison, param);
+			}
 		} else if (value === null) {
 			return `${column} IS NULL`;
 		} else if (isStructured(field)) {

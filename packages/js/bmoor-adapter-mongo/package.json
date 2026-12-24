@@ -1,0 +1,50 @@
+{
+  "name": "@bmoor/adapter-mongo",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Mongo storage for modeling services",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "bmoor-source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+ssh://git@github.com/b-heilman/bmoor-united.git"
+  },
+  "author": "Brian Heilman",
+  "license": "MIT",
+  "bugs": {
+    "url": "https://github.com/b-heilman/bmoor-united/issues"
+  },
+  "homepage": "https://github.com/b-heilman/bmoor-united/blob/main/packages/js/bmoor-adapter-mongo/README.md",
+  "dependencies": {
+    "@bmoor/context": "^1.0.0",
+    "@bmoor/error": "^1.0.0",
+    "@bmoor/modeling": "^1.0.0",
+    "@bmoor/path": "^1.0.0"
+  },
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "lint": "eslint --fix ./src",
+    "test": "mocha --recursive \"./src/**/*.spec.ts\""
+  },
+  "keywords": [
+    "modeling",
+    "adapter",
+    "mongo",
+    "mongodb"
+  ],
+  "devDependencies": {
+    "@bmoor/adapter-memory": "^1.0.0",
+    "mingo": "^7.2.8",
+    "mongodb": "^8.0.0"
+  }
+}

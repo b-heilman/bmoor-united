@@ -1,5 +1,7 @@
 import {expect} from 'chai';
 
+import type {ContextualError} from '@bmoor/error';
+
 import {converter} from './converter.ts';
 import {Hooker, hooks} from './hooker.ts';
 import {Model} from './model.ts';
@@ -170,7 +172,7 @@ describe('@bmoor-modeling::Model', function () {
 							},
 						});
 					} catch (ex) {
-						res.push(ex.contexts[0].code);
+						res.push((<ContextualError>ex).contexts[0].code);
 					}
 				}
 			}
