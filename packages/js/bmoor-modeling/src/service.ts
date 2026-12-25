@@ -16,6 +16,7 @@ import type {
 	ServiceUpdateDelta,
 } from './service.interface.ts';
 import type {ServiceContextInterface} from './service/context.interface.ts';
+import {loadJoins} from './service/join.ts';
 import type {ServiceSelectActionType} from './service/select.interface.ts';
 import {
 	buildRead,
@@ -111,6 +112,28 @@ export class Service<
 		return obj;
 	}
 
+	onDeflate(
+		ctx: ServiceContextInterface,
+		obj: InternalT['structure'],
+	): InternalT['structure'] {
+		this.model.onDeflate(obj);
+
+		if (this.hooks.onDeflate) {
+			this.hooks.onDeflate(ctx, obj);
+		}
+
+		return obj;
+	}
+
+	deflate(
+		ctx: ServiceContextInterface,
+		obj: InternalT['structure'],
+	): StorageT['structure'] {
+		this.onDeflate(ctx, obj);
+
+		return this.model.deflate(obj);
+	}
+
 	async read(
 		ctx: ServiceContextInterface,
 		ids: InternalT['reference'] | InternalT['reference'][],
@@ -131,7 +154,7 @@ export class Service<
 				select: {
 					models: [getStorageModel(model)],
 				},
-				where: idWhere(model, list),
+				where: idWhere(model, list, (datum) => this.deflate(ctx, datum)),
 			});
 
 			rtn = res.map((datum) =>
@@ -161,7 +184,9 @@ export class Service<
 			{
 				model: getStorageModel(model),
 				// only what the controller allowed gets deleted
-				where: idWhere(model, filtered),
+				where: idWhere(model, filtered, (datum) =>
+					this.deflate(ctx, datum),
+				),
 			},
 			// filtered.map((ref) => this.deflate(ctx, ref)),
 		);
@@ -239,28 +264,6 @@ export class Service<
 		).map((datum) => this.inflate(ctx, datum));
 	}
 
-	onDeflate(
-		ctx: ServiceContextInterface,
-		obj: InternalT['structure'],
-	): InternalT['structure'] {
-		this.model.onDeflate(obj);
-
-		if (this.hooks.onDeflate) {
-			this.hooks.onDeflate(ctx, obj);
-		}
-
-		return obj;
-	}
-
-	deflate(
-		ctx: ServiceContextInterface,
-		obj: InternalT['structure'],
-	): StorageT['structure'] {
-		this.onDeflate(ctx, obj);
-
-		return this.model.deflate(obj);
-	}
-
 	async create(
 		ctx: ServiceContextInterface,
 		content: ExternalT['structure'][],
@@ -302,9 +305,6 @@ export class Service<
 		return rtn.map((datum) => this.inflate(ctx, datum));
 	}
 
-	// TODO: finish
-	// This method is largely used to interface with graphql,
-	// you pass in how you are joining, and any filters to run
 	async select(
 		ctx: ServiceContextInterface,
 		query: InternalT['select'],
@@ -340,7 +340,9 @@ export class Service<
 
 		const res = await this.settings.adapter.read(
 			ctx,
-			buildRead(model, query, storageParams),
+			buildRead(model, query, storageParams, (datum) =>
+				this.deflate(ctx, datum),
+			),
 			adapterActions,
 		);
 
@@ -356,6 +358,18 @@ export class Service<
 			rtn = action.fn(rtn, action.cmd);
 		}
 
+		if (query.joins) {
+			const attach = await loadJoins(
+				ctx,
+				this.model,
+				rtn,
+				query.joins,
+				false,
+			);
+
+			attach(rtn);
+		}
+
 		return rtn;
 	}
 
@@ -363,9 +377,22 @@ export class Service<
 		ctx: ServiceContextInterface,
 		query: ExternalT['select'],
 	): Promise<ExternalT['structure'][]> {
-		return (
-			await this.select(ctx, fromExternalSelect(this.model, query))
-		).map((datum) => this.inflate(ctx, datum));
+		const records = await this.select(
+			ctx,
+			fromExternalSelect(this.model, query),
+		);
+		const attach = await loadJoins(
+			ctx,
+			this.model,
+			records,
+			query.joins,
+			true,
+		);
+		const rtn = records.map((datum) => this.inflate(ctx, datum));
+
+		attach(rtn);
+
+		return rtn;
 	}
 
 	async update(
@@ -398,7 +425,9 @@ export class Service<
 				this.settings.adapter.update(ctx, {
 					model: getStorageModel(model),
 					params: [model.implodeStorage(this.deflate(ctx, change.delta))],
-					where: refWhere(model, change.ref),
+					where: refWhere(model, change.ref, (datum) =>
+						this.deflate(ctx, datum),
+					),
 				}),
 			),
 		);

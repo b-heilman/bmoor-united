@@ -82,7 +82,7 @@ export class MongoAdapter<
 			});
 		}
 
-		// TODO: $lookup, once I know if the adapter or the service handles joins
+		// services join through each other, so this only comes from a hand built request
 		if (models.length > 1) {
 			throw create('can not join collections', {
 				code: 'BM_ADAPTER_MONGO_JOIN',

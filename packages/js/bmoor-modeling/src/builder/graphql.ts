@@ -3,7 +3,9 @@ import {pathToKeys, stripList} from '@bmoor/path';
 import {
 	FieldInterface,
 	FieldNeed,
+	FieldReference,
 	RelationshipJSON,
+	RelationshipReference,
 	SchemaInterface,
 	TypingReference,
 } from '@bmoor/schema';
@@ -86,9 +88,11 @@ export class BuilderGraphql {
 		}
 	}
 
+	// filters are fields of the other model
 	addRelationship(
 		schema: SchemaInterface,
 		relationship: RelationshipJSON,
+		filters: FieldReference[] = [],
 	) {
 		const mount = schema.getField(relationship.mount);
 
@@ -97,22 +101,18 @@ export class BuilderGraphql {
 			const service = this.env.getService(relationship.other);
 			const model = service.getModel();
 
-			const attrs = relationship.otherFields
-				.map((attr) => {
-					// TODO: I need to handle filters...
-					const otherField = model.getField(attr);
+			// the join fields aren't args, the parent already decides what they are
+			const attributes = filters
+				.map((ref) => {
+					const field = model.getField(ref);
 
-					return `${otherField.getReference()}: ${wrapMany(this.getGraphqlType(getVisibleType(otherField)), otherField.getInfo())}`;
+					return `${ref}: ${wrapMany(this.getGraphqlType(getVisibleType(field)), field.getInfo())}`;
 				})
 				.concat(
 					Object.entries(service.getSelectActionTypes() || {}).map(
-						([action, type]) => {
-							return `${action}: ${this.getGraphqlType(type)}`;
-						},
+						([action, type]) => `${action}: ${this.getGraphqlType(type)}`,
 					),
 				);
-
-			const attributes = attrs.join(', ');
 
 			let result = this.env.formatName(model.getReference());
 			if (relationship.type === 'toMany') {
@@ -123,20 +123,33 @@ export class BuilderGraphql {
 			const last = keys.length - 1;
 
 			// toMany already made it a list
-			keys[last] = stripList(keys[last]) + '(' + attributes + ')';
+			keys[last] = stripList(keys[last]);
+
+			// graphql doesn't allow empty parens
+			if (attributes.length) {
+				keys[last] += '(' + attributes.join(', ') + ')';
+			}
 
 			set(this.root, keys, result);
 		}
 	}
 
-	addSchema(schema: SchemaInterface) {
+	// filters are by relationship
+	addSchema(
+		schema: SchemaInterface,
+		filters: Record<RelationshipReference, FieldReference[]> = {},
+	) {
 		this.schema = schema;
 		for (const field of getVisibleFields(schema)) {
 			this.addField(field);
 		}
 
 		for (const relationship of schema.getRelationships()) {
-			this.addRelationship(schema, relationship);
+			this.addRelationship(
+				schema,
+				relationship,
+				filters[relationship.reference],
+			);
 		}
 	}
 

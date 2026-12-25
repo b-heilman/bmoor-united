@@ -3,6 +3,7 @@ import {strict as assert} from 'assert';
 import {expect} from 'chai';
 import {stub} from 'sinon';
 
+import type {ContextualError} from '@bmoor/error';
 import type {
 	ServiceAdapterInterface,
 	ServiceContextInterface,
@@ -15,6 +16,7 @@ import {
 	Service,
 	converter,
 	hooks,
+	selectRows,
 	types,
 } from '@bmoor/modeling';
 import {FieldNeed} from '@bmoor/schema';
@@ -261,8 +263,8 @@ type s2 {
 type s3 {
 	id: ID!
 	otherId: String!
-	parent(hello: String, eins: String, zwei: Float): s2
-	mount(foo: String): [s1]
+	parent(eins: String, zwei: Float): s2
+	mount: [s1]
 }
 type Query {
 	entry(foo: String!): [s1]
@@ -385,7 +387,7 @@ type Query {
 			]);
 
 			expect(
-				await resolvers['s3']['parent']({otherId: 'funf'}, {}, callCtx),
+				await resolvers['s3']['parent']({otherId: 'zwei'}, {}, callCtx),
 			).to.deep.equal({
 				hello: 'zwei',
 				world: 1.2,
@@ -413,8 +415,8 @@ type Query {
 						{
 							series: 's-2',
 							path: 'hello',
-							operator: 'eq',
-							value: 'funf',
+							operator: 'in',
+							value: ['zwei'],
 						},
 					],
 				},
@@ -429,7 +431,7 @@ type Query {
 			]);
 
 			expect(
-				await resolvers['s3']['mount']({id: 'fier'}, {}, callCtx),
+				await resolvers['s3']['mount']({id: 'eins'}, {}, callCtx),
 			).to.deep.equal([
 				{
 					bar: 1.1,
@@ -459,8 +461,8 @@ type Query {
 						{
 							series: 's-1',
 							path: 'foo',
-							operator: 'eq',
-							value: 'fier',
+							operator: 'in',
+							value: ['eins'],
 						},
 					],
 				},
@@ -498,13 +500,13 @@ type Query {
 			const read1 = stub(adapter1, 'read').resolves([
 				{
 					bar: 1.1,
-					foo: 'eins',
+					foo: 'fier',
 				},
 			]);
 
 			const read2 = stub(adapter2, 'read').resolves([
 				{
-					hello: 'zwei',
+					hello: 'funf',
 					world: 1.2,
 				},
 			]);
@@ -554,8 +556,8 @@ type Query {
 			expect(response.body.singleResult.data.singleEntry).to.deep.equal({
 				id: 'fier',
 				otherId: 'funf',
-				parent: {hello: 'zwei', world: 1.2},
-				mount: [{foo: 'eins', bar: 1.1}],
+				parent: {hello: 'funf', world: 1.2},
+				mount: [{foo: 'fier', bar: 1.1}],
 			});
 
 			expect(read1.getCall(0).args[1]).to.deep.equal({
@@ -581,8 +583,8 @@ type Query {
 						{
 							series: 's-1',
 							path: 'foo',
-							operator: 'eq',
-							value: 'fier',
+							operator: 'in',
+							value: ['fier'],
 						},
 					],
 				},
@@ -611,8 +613,8 @@ type Query {
 						{
 							series: 's-2',
 							path: 'hello',
-							operator: 'eq',
-							value: 'funf',
+							operator: 'in',
+							value: ['funf'],
 						},
 					],
 				},
@@ -867,8 +869,8 @@ type Query {
 					{
 						series: 's-2',
 						path: 'hello',
-						operator: 'eq',
-						value: 'b',
+						operator: 'in',
+						value: ['b'],
 					},
 				],
 			});
@@ -1003,11 +1005,11 @@ type Query {
 type s5Items {
 	otherId: String
 	parts: [s5ItemsParts]
-	parent(hello: String, eins: String, zwei: Float): s2
+	parent(eins: String, zwei: Float): s2
 }
 type s5ItemsParts {
 	id: String
-	entries(foo: String): [s1]
+	entries: [s1]
 }`);
 
 			expect(res).to.equal(true);
@@ -1040,17 +1042,19 @@ type s5ItemsParts {
 					],
 				},
 			]);
-			// echo the join value back, so a mixed up item shows in the result
-			stub(adapter2, 'read').callsFake(async (ctx, request) => [
-				{
-					hello: request.where.conditions[0]['value'],
-				},
-			]);
-			stub(adapter1, 'read').callsFake(async (ctx, request) => [
-				{
-					foo: request.where.conditions[0]['value'],
-				},
-			]);
+			// echo the join values back, so a mixed up item shows in the result
+			const read2 = stub(adapter2, 'read').callsFake(
+				async (ctx, request) =>
+					request.where.conditions[0]['value'].map((hello) => ({
+						hello,
+					})),
+			);
+			const read1 = stub(adapter1, 'read').callsFake(
+				async (ctx, request) =>
+					request.where.conditions[0]['value'].map((foo) => ({
+						foo,
+					})),
+			);
 
 			const res = await runQuery(`query {
 				thing(id: "a") {
@@ -1112,6 +1116,8 @@ type s5ItemsParts {
 					],
 				},
 			});
+			expect(read1.callCount).to.equal(1);
+			expect(read2.callCount).to.equal(1);
 		});
 
 		it('should not select when an item has no join value', async function () {
@@ -1183,6 +1189,155 @@ type s5ItemsParts {
 					items: null,
 				},
 			});
+		});
+	});
+
+	describe('batching', function () {
+		let resolver;
+		let read2;
+
+		beforeEach(function () {
+			resolver = new Graphql(env, {
+				query: {},
+			}).toResolvers()['s3']['parent'];
+			read2 = stub(adapter2, 'read').callsFake(async (ctx, request) =>
+				request.where.conditions[0]['value'].map((hello) => ({
+					hello,
+				})),
+			);
+		});
+
+		it('should share a read between parents', async function () {
+			const res = await Promise.all(
+				['a', 'b', 'a', null].map((otherId) =>
+					resolver(
+						{
+							otherId,
+						},
+						{},
+						callCtx,
+					),
+				),
+			);
+
+			expect(res).to.deep.equal([
+				{
+					hello: 'a',
+				},
+				{
+					hello: 'b',
+				},
+				{
+					hello: 'a',
+				},
+				undefined,
+			]);
+			expect(read2.callCount).to.equal(1);
+			expect(read2.getCall(0).args[1].where).to.deep.equal({
+				conditions: [
+					{
+						series: 's-2',
+						path: 'hello',
+						operator: 'in',
+						value: ['a', 'b'],
+					},
+				],
+			});
+		});
+
+		it('should not share a read between contexts', async function () {
+			const otherCtx = Object.assign({}, callCtx);
+
+			await Promise.all(
+				[callCtx, otherCtx].map((ctx) =>
+					resolver(
+						{
+							otherId: 'a',
+						},
+						{},
+						ctx,
+					),
+				),
+			);
+
+			const res = read2.getCalls().map((call) => call.args[0]);
+
+			expect(res.length).to.equal(2);
+			expect(res[0]).to.equal(callCtx);
+			expect(res[1]).to.equal(otherCtx);
+		});
+
+		it('should read again for a later call', async function () {
+			const src = {
+				otherId: 'a',
+			};
+
+			await resolver(src, {}, callCtx);
+			await resolver(src, {}, callCtx);
+
+			expect(read2.callCount).to.equal(2);
+		});
+
+		it('should work without a context', async function () {
+			const res = await resolver(
+				{
+					otherId: 'a',
+				},
+				{},
+				undefined,
+			);
+
+			expect(res).to.deep.equal({
+				hello: 'a',
+			});
+		});
+
+		it('should read once for each parent with actions', async function () {
+			await Promise.all(
+				['a', 'b'].map((otherId) =>
+					resolver(
+						{
+							otherId,
+						},
+						{
+							eins: 'x',
+						},
+						callCtx,
+					),
+				),
+			);
+
+			const res = read2.getCalls().map((call) => call.args[2]);
+
+			expect(res).to.deep.equal([
+				{
+					eins: 'x',
+				},
+				{
+					eins: 'x',
+				},
+			]);
+		});
+
+		it('should fail every parent of a failed read', async function () {
+			read2.rejects(new Error('storage is down'));
+
+			const res = await Promise.allSettled(
+				['a', 'b'].map((otherId) =>
+					resolver(
+						{
+							otherId,
+						},
+						{},
+						callCtx,
+					),
+				),
+			);
+
+			expect(res.map(({status}) => status)).to.deep.equal([
+				'rejected',
+				'rejected',
+			]);
 		});
 	});
 
@@ -1322,7 +1477,7 @@ type s6Info {
 	label: String
 }
 type s6Lines {
-	author(id: String): s6
+	author: s6
 }`),
 			).to.equal(true);
 			expect(
@@ -1333,13 +1488,14 @@ type s6Lines {
 		it('should query and join using the internal values', async function () {
 			const read = stub(adapter6, 'read').callsFake(
 				async (ctx, request) => {
-					const id = request.where.conditions[0]['value'];
+					const operator = request.where.conditions[0]['operator'];
+					const value = request.where.conditions[0]['value'];
 
 					// otherId isn't external, but the join still needs it
-					if (id === 'a') {
+					if (operator === 'eq') {
 						return [
 							{
-								id,
+								id: value,
 								size: 12,
 								items: [
 									{
@@ -1352,12 +1508,10 @@ type s6Lines {
 							},
 						];
 					} else {
-						return [
-							{
-								id,
-								size: 1,
-							},
-						];
+						return value.map((id) => ({
+							id,
+							size: 1,
+						}));
 					}
 				},
 			);
@@ -1796,6 +1950,431 @@ type s8Items {
 					},
 				],
 			});
+		});
+
+		it('should run the onDeflate hook on the args', async function () {
+			const read1 = stub(adapter1, 'read').resolves([]);
+			env.getService('s-1').hooks.onDeflate = (_, datum) => {
+				if (datum.bar) {
+					datum.bar = <number>datum.bar * 100;
+				}
+			};
+
+			await graphql.toResolvers()['Query']['entries'](
+				{},
+				{
+					foo: 'x',
+					bar: 1.5,
+				},
+				callCtx,
+			);
+
+			const res = read1
+				.getCall(0)
+				.args[1].where.conditions.map((condition) => condition['value']);
+
+			expect(res).to.deep.equal(['x', 150]);
+		});
+
+		it('should compare a list that is stored as one value', async function () {
+			env.addService(
+				new Service(
+					new Model(modelCtx, {
+						reference: 's-10',
+						info: {
+							id: {
+								primary: true,
+								type: 'string',
+							},
+							tags: {
+								type: 'json',
+								storage: 'string',
+								isMany: true,
+							},
+						},
+						structure: {
+							id: 'id',
+							tags: 'tags',
+						},
+						storage: {
+							id: 'id',
+							tags: 'tags',
+						},
+					}),
+					{
+						adapter: adapter1,
+					},
+				),
+			);
+			const read1 = stub(adapter1, 'read').resolves([]);
+			const resolvers = new Graphql(env, {
+				query: {
+					things: {
+						schema: 's-10',
+						filters: ['tags'],
+					},
+				},
+			}).toResolvers();
+
+			await resolvers['Query']['things'](
+				{},
+				{
+					tags: ['a', 'b'],
+				},
+				callCtx,
+			);
+
+			const res = read1.getCall(0).args[1].where;
+
+			expect(res).to.deep.equal({
+				conditions: [
+					{
+						series: 's-10',
+						path: 'tags',
+						operator: 'eq',
+						value: '["a","b"]',
+					},
+				],
+			});
+		});
+
+		it('should match any value of a list', async function () {
+			env.addService(
+				new Service(
+					new Model(modelCtx, {
+						reference: 's-9',
+						info: {
+							id: {
+								primary: true,
+								type: 'string',
+							},
+							tags: {
+								type: 'string',
+								isMany: true,
+							},
+							label: {
+								type: 'string',
+							},
+						},
+						structure: [
+							{
+								path: 'id',
+								ref: 'id',
+							},
+							{
+								path: 'tags',
+								ref: 'tags',
+							},
+							{
+								path: 'items[].label',
+								ref: 'label',
+							},
+						],
+					}),
+					{
+						adapter: adapter1,
+					},
+				),
+			);
+			const read1 = stub(adapter1, 'read').resolves([]);
+			const resolvers = new Graphql(env, {
+				query: {
+					things: {
+						schema: 's-9',
+						filters: ['tags', 'label'],
+					},
+				},
+			}).toResolvers();
+
+			await resolvers['Query']['things'](
+				{},
+				{
+					tags: ['a', 'b'],
+					label: 'blue',
+				},
+				callCtx,
+			);
+
+			const res = read1.getCall(0).args[1].where;
+
+			expect(res).to.deep.equal({
+				conditions: [
+					{
+						series: 's-9',
+						path: 'tags',
+						operator: 'in',
+						value: ['a', 'b'],
+					},
+					{
+						series: 's-9',
+						path: 'items[].label',
+						operator: 'eq',
+						value: 'blue',
+					},
+				],
+			});
+		});
+
+		it('should throw on a field the model does not have', function () {
+			const res = [];
+			const broken = new Graphql(env, {
+				query: {
+					entries: {
+						schema: 's-1',
+						filters: ['unknown'],
+					},
+				},
+			});
+
+			for (const method of ['toString', 'toResolvers']) {
+				try {
+					broken[method]();
+				} catch (ex) {
+					res.push((<ContextualError>ex).contexts[0].code);
+				}
+			}
+
+			expect(res).to.deep.equal([
+				'BM_MODELING_SERVICES_FILTER',
+				'BM_MODELING_SERVICES_FILTER',
+			]);
+		});
+	});
+
+	describe('mount filters', function () {
+		let graphql: Graphql;
+		let read1;
+		let read2;
+
+		beforeEach(function () {
+			graphql = new Graphql(env, {
+				query: {},
+				mounts: {
+					's-3': {
+						mount: {
+							filters: ['bar'],
+						},
+						parent: {
+							filters: ['world'],
+						},
+					},
+				},
+			});
+			read1 = stub(adapter1, 'read').callsFake(async (ctx, request) =>
+				selectRows(
+					[
+						{
+							foo: 'a',
+							bar: 1,
+						},
+						{
+							foo: 'a',
+							bar: 2,
+						},
+						{
+							foo: 'b',
+							bar: 1,
+						},
+						{
+							foo: 'b',
+						},
+					],
+					request,
+				),
+			);
+			read2 = stub(adapter2, 'read').resolves([]);
+		});
+
+		it('should add the filters before the actions', function () {
+			const res = graphql.toString();
+
+			expect(
+				res.includes(`	parent(world: Float, eins: String, zwei: Float): s2
+	mount(bar: Float): [s1]
+`),
+			).to.equal(true);
+		});
+
+		it('should share a read when the filters are the same', async function () {
+			const resolver = graphql.toResolvers()['s3']['mount'];
+
+			const res = await Promise.all(
+				['a', 'b'].map((id) =>
+					resolver(
+						{
+							id,
+						},
+						{
+							bar: 1,
+						},
+						callCtx,
+					),
+				),
+			);
+
+			expect(res).to.deep.equal([
+				[
+					{
+						foo: 'a',
+						bar: 1,
+					},
+				],
+				[
+					{
+						foo: 'b',
+						bar: 1,
+					},
+				],
+			]);
+			expect(read1.callCount).to.equal(1);
+		});
+
+		it('should keep different filters apart', async function () {
+			const resolver = graphql.toResolvers()['s3']['mount'];
+
+			// like aliases in one query: low: mount(bar: 1), high: mount(bar: 2)
+			const res = await Promise.all(
+				[
+					{
+						bar: 1,
+					},
+					{
+						bar: 2,
+					},
+					{
+						bar: null,
+					},
+					{},
+				].map((args) =>
+					resolver(
+						{
+							id: 'b',
+						},
+						args,
+						callCtx,
+					),
+				),
+			);
+
+			expect(res).to.deep.equal([
+				[
+					{
+						foo: 'b',
+						bar: 1,
+					},
+				],
+				[],
+				[
+					{
+						foo: 'b',
+					},
+				],
+				[
+					{
+						foo: 'b',
+						bar: 1,
+					},
+					{
+						foo: 'b',
+					},
+				],
+			]);
+			expect(read1.callCount).to.equal(4);
+		});
+
+		it('should filter along with an action', async function () {
+			const resolver = graphql.toResolvers()['s3']['parent'];
+
+			await resolver(
+				{
+					otherId: 'a',
+				},
+				{
+					world: 5,
+					eins: 'x',
+				},
+				callCtx,
+			);
+
+			const res = read2.getCall(0).args;
+
+			expect(res[1].where).to.deep.equal({
+				conditions: [
+					{
+						conditions: [
+							{
+								series: 's-2',
+								path: 'hello',
+								operator: 'in',
+								value: ['a'],
+							},
+						],
+					},
+					{
+						conditions: [
+							{
+								series: 's-2',
+								path: 'world',
+								operator: 'eq',
+								value: 5,
+							},
+						],
+					},
+				],
+			});
+			expect(res[2]).to.deep.equal({
+				eins: 'x',
+			});
+		});
+
+		it('should throw on settings that do not match the models', function () {
+			const res = [];
+
+			for (const mounts of [
+				{
+					unknown: {
+						mount: {
+							filters: ['bar'],
+						},
+					},
+				},
+				{
+					's-3': {
+						unknown: {
+							filters: ['bar'],
+						},
+					},
+				},
+				{
+					's-3': {
+						mount: {
+							filters: ['unknown'],
+						},
+					},
+				},
+			]) {
+				const broken = new Graphql(env, {
+					query: {},
+					mounts,
+				});
+
+				for (const method of ['toString', 'toResolvers']) {
+					try {
+						broken[method]();
+					} catch (ex) {
+						res.push((<ContextualError>ex).contexts[0].code);
+					}
+				}
+			}
+
+			expect(res).to.deep.equal([
+				'BM_MODELING_SERVICES_MOUNT',
+				'BM_MODELING_SERVICES_MOUNT',
+				'BM_MODELING_SERVICES_MOUNT',
+				'BM_MODELING_SERVICES_MOUNT',
+				'BM_MODELING_SERVICES_FILTER',
+				'BM_MODELING_SERVICES_FILTER',
+			]);
 		});
 	});
 });

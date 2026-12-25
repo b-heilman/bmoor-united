@@ -1,3 +1,6 @@
+import {isDeepStrictEqual} from 'node:util';
+
+import {create} from '@bmoor/error';
 import {
 	BuilderGraphql,
 	EnvironmentContextInterface,
@@ -5,18 +8,29 @@ import {
 	ModelInterface,
 	ServiceContextInterface,
 	ServiceInterface,
+	ServiceSelectCondition,
+	ServiceSelectExpression,
+	buildRelatedSelect,
 	dictToGraphql,
 	fromExternalValue,
 	pathToKeys,
+	readJoinValue,
+	selectRelated,
 	stripList,
 	trackScalar,
 	wrapMany,
 } from '@bmoor/modeling';
-import type {FieldInterface} from '@bmoor/schema';
+import type {
+	FieldReference,
+	RelationshipJSON,
+	RelationshipReference,
+	SchemaInterface,
+} from '@bmoor/schema';
 
 import type {
 	GraphqlGenericType,
 	GraphqlJSON,
+	GraphqlMount,
 	GraphqlResolver,
 	GraphqlResolvers,
 	GraphqlTypeName,
@@ -26,6 +40,13 @@ import type {
 type Origin = {
 	record: GraphqlGenericType; // the model's own version, before it was inflated
 	indexes: number[]; // one for each list passed through
+};
+
+// the mounts waiting on the same read, they all have the same filters.  Results are in the same order as the lists
+type Batch = {
+	filters: ServiceSelectCondition[];
+	lists: unknown[][];
+	results: Promise<GraphqlGenericType[][]>;
 };
 
 // which record an object handed to graphql came from, and where it sat in the record's
@@ -84,54 +105,12 @@ function trackList(
 	}
 }
 
-// how many lists the field and the mount are both inside of
-function countSharedLists(fieldPath: string, mountPath: string): number {
-	const fieldLists = fieldPath.split('[]').slice(0, -1);
-	const mountLists = mountPath.split('[]').slice(0, -1);
-
-	let rtn = 0;
-	while (
-		rtn < fieldLists.length &&
-		rtn < mountLists.length &&
-		fieldLists[rtn] === mountLists[rtn]
-	) {
-		rtn++;
-	}
-
-	return rtn;
-}
-
-// a field in the same list as the mount reads as an array, so follow the indexes down to
-// the mount's own item
-function readJoinValue(
-	field: FieldInterface,
-	mountPath: string,
-	{record, indexes}: Origin,
-): unknown {
-	const shared = countSharedLists(field.getPath(), mountPath);
-
-	let rtn = field.read(record);
-	for (const index of indexes.slice(0, shared)) {
-		if (rtn) {
-			rtn = rtn[index];
-		}
-	}
-
-	return rtn;
-}
-
-// params are the model's own paths and values, what comes back is external
-async function selectTracked(
+// the external version, that remembers its record
+function inflateTracked(
 	service: ServiceInterface,
 	ctx: ServiceContextInterface,
-	params: GraphqlGenericType,
-	actions: GraphqlGenericType,
-): Promise<GraphqlGenericType[]> {
-	const records = await service.select(ctx, {
-		params,
-		actions,
-	});
-
+	records: GraphqlGenericType[],
+): GraphqlGenericType[] {
 	return records.map((record) => {
 		const rtn = <GraphqlGenericType>service.inflate(ctx, record);
 
@@ -142,6 +121,92 @@ async function selectTracked(
 
 		return rtn;
 	});
+}
+
+function withFilters(filters: ServiceSelectCondition[]): {
+	where?: ServiceSelectExpression;
+} {
+	if (filters.length) {
+		return {
+			where: {
+				conditions: filters,
+			},
+		};
+	} else {
+		return {};
+	}
+}
+
+// graphql calls the resolver of a mount once for each parent.  The ones it calls together
+// get collected, so they can share a read
+function createMountReader(
+	other: ServiceInterface,
+	relationship: RelationshipJSON,
+): (
+	ctx: ServiceContextInterface,
+	values: unknown[],
+	filters: ServiceSelectCondition[],
+) => Promise<GraphqlGenericType[]> {
+	// by context, what one user can see should never end up with another
+	const waiting = new WeakMap<ServiceContextInterface, Set<Batch>>();
+
+	return async function (ctx, values, filters) {
+		let batches = waiting.get(ctx);
+		if (!batches) {
+			batches = new Set();
+
+			// a server doesn't have to use a context, then there's nothing to share a read by
+			if (ctx) {
+				waiting.set(ctx, batches);
+			}
+		}
+
+		let batch: Batch = null;
+		for (const other of batches) {
+			if (isDeepStrictEqual(other.filters, filters)) {
+				batch = other;
+			}
+		}
+
+		if (!batch) {
+			const lists: unknown[][] = [];
+
+			const created: Batch = {
+				filters,
+				lists,
+				results: (async () => {
+					// lets every resolver that's ready add its values first
+					await new Promise((resolve) => setImmediate(resolve));
+
+					batches.delete(created);
+
+					const {records, matches} = await selectRelated(
+						ctx,
+						other,
+						relationship,
+						lists,
+						withFilters(filters),
+					);
+					const inflated = inflateTracked(
+						other,
+						ctx,
+						<GraphqlGenericType[]>records,
+					);
+
+					return matches.map((positions) =>
+						positions.map((pos) => inflated[pos]),
+					);
+				})(),
+			};
+
+			batches.add(created);
+			batch = created;
+		}
+
+		const position = batch.lists.push(values) - 1;
+
+		return (await batch.results)[position];
+	};
 }
 
 // args are named by field reference, but hold external values
@@ -156,6 +221,64 @@ function readArg(
 		// not external, so there's nothing to convert
 		return value;
 	}
+}
+
+function getFilterFields(
+	model: ModelInterface,
+	refs: FieldReference[],
+): ModelFieldInterface[] {
+	return (refs || []).map((ref) => {
+		const field = model.getField(ref);
+
+		if (field) {
+			return field;
+		} else {
+			throw create('filter is not a field', {
+				code: 'BM_MODELING_SERVICES_FILTER',
+				context: {
+					model: model.getReference(),
+					filter: ref,
+				},
+			});
+		}
+	});
+}
+
+// only for the args that were passed, null looks for what's missing
+function readFilters(
+	model: ModelInterface,
+	fields: ModelFieldInterface[],
+	args: GraphqlGenericType,
+): ServiceSelectCondition[] {
+	const rtn: ServiceSelectCondition[] = [];
+
+	for (const field of fields) {
+		const arg = args[field.getReference()];
+
+		if (arg !== undefined) {
+			const path = field.getPath();
+			const {type, storage, isMany} = field.getInfo();
+			// it's one value in storage, so there are no items to look through
+			const isConverted = storage && storage !== type;
+
+			// lists get compared item by item, so any of the values can match
+			if (isMany && !isConverted && Array.isArray(arg)) {
+				rtn.push({
+					path,
+					operator: 'in',
+					value: arg.map((v) => readArg(model, field, v)),
+				});
+			} else {
+				rtn.push({
+					path,
+					operator: 'eq',
+					value: readArg(model, field, arg),
+				});
+			}
+		}
+	}
+
+	return rtn;
 }
 
 function addResolver(
@@ -178,6 +301,7 @@ function addResolver(
 function createSchemaResolvers(
 	nexus: EnvironmentContextInterface,
 	service: ServiceInterface,
+	mounts: Record<RelationshipReference, GraphqlMount>,
 ): GraphqlResolvers {
 	const rtn: GraphqlResolvers = {};
 	const model = service.getModel();
@@ -190,6 +314,9 @@ function createSchemaResolvers(
 		if (mount && visible.includes(mount)) {
 			const other = nexus.getService(relationship.other);
 			const otherModel = other.getModel();
+			const settings = mounts[relationship.reference] || {};
+			const filterFields = getFilterFields(otherModel, settings.filters);
+			const readMount = createMountReader(other, relationship);
 			const keys = pathToKeys(mount.getExternalPath());
 			const last = stripList(keys.pop());
 
@@ -208,30 +335,45 @@ function createSchemaResolvers(
 				type = nexus.formatName(type + '_' + name);
 			}
 
-			addResolver(rtn, type, last, async (src, actions, ctx) => {
+			addResolver(rtn, type, last, async (src, args, ctx) => {
 				const origin = getOrigin(model, src);
 
 				// This is the code that runs to process joins
-				const params = {};
-				let joinable = true;
-				relationship.otherFields.forEach((targetRef, i) => {
-					const value = readJoinValue(
-						model.getField(relationship.fields[i]),
+				const values = relationship.fields.map((ref) =>
+					readJoinValue(
+						model.getField(ref),
 						mount.getPath(),
-						origin,
+						origin.record,
+						origin.indexes,
+					),
+				);
+
+				const filters = readFilters(otherModel, filterFields, args || {});
+				const actions = Object.assign({}, args);
+				for (const field of filterFields) {
+					delete actions[field.getReference()];
+				}
+
+				let res = [];
+				if (Object.keys(actions).length) {
+					// an action runs on the results of one parent, so these can't share a read
+					const query = buildRelatedSelect(
+						otherModel,
+						relationship,
+						[values],
+						withFilters(filters),
 					);
 
-					if (value === undefined || value === null) {
-						joinable = false;
-					} else {
-						otherModel.getField(targetRef).write(params, value);
+					if (query) {
+						query.actions = actions;
+						res = inflateTracked(
+							other,
+							ctx,
+							<GraphqlGenericType[]>await other.select(ctx, query),
+						);
 					}
-				});
-
-				// without every join value the select would match records that aren't related
-				let res = [];
-				if (joinable) {
-					res = await selectTracked(other, ctx, params, actions);
+				} else {
+					res = await readMount(ctx, values, filters);
 				}
 
 				if (relationship.type === 'toMany') {
@@ -266,12 +408,55 @@ export class Graphql {
 		);
 	}
 
+	// a typo in here would just look like a filter that's not there
+	checkMounts(): void {
+		for (const [ref, mounts] of Object.entries(
+			this.settings.mounts || {},
+		)) {
+			const schema = this.env.getSchema(ref);
+
+			for (const name of Object.keys(mounts)) {
+				const relationship = schema && schema.getRelationship(name);
+
+				if (!relationship || !relationship.mount) {
+					throw create('relationship has no mount', {
+						code: 'BM_MODELING_SERVICES_MOUNT',
+						context: {
+							schema: ref,
+							relationship: name,
+						},
+					});
+				}
+			}
+		}
+	}
+
+	getMounts(
+		schema: SchemaInterface,
+	): Record<RelationshipReference, GraphqlMount> {
+		return (this.settings.mounts || {})[schema.getReference()] || {};
+	}
+
 	toString(): string {
+		this.checkMounts();
+
 		const types = Object.values(this.env.getSchemas())
 			.map((schema) => {
 				const builder = new BuilderGraphql(this.env, this.scalars);
+				const filters = {};
 
-				builder.addSchema(schema);
+				for (const [ref, mount] of Object.entries(
+					this.getMounts(schema),
+				)) {
+					const {other} = schema.getRelationship(ref);
+
+					filters[ref] = getFilterFields(
+						this.env.getService(other).getModel(),
+						mount.filters,
+					).map((field) => field.getReference());
+				}
+
+				builder.addSchema(schema, filters);
 
 				return builder.toString();
 			})
@@ -298,11 +483,11 @@ export class Graphql {
 					})
 					.concat(
 						// filters are optional, leave them off and everything comes back
-						(query.filters || []).map((ref) => {
-							const field = service.getModel().getField(ref);
-
-							return `${ref}: ${wrapMany(this.getGraphqlType(field.getExternalType()), field.getInfo())}`;
-						}),
+						getFilterFields(service.getModel(), query.filters).map(
+							(field) => {
+								return `${field.getReference()}: ${wrapMany(this.getGraphqlType(field.getExternalType()), field.getInfo())}`;
+							},
+						),
 					)
 					.concat(
 						Object.entries(service.getSelectActionTypes() || {}).map(
@@ -328,6 +513,8 @@ export class Graphql {
 	}
 
 	toResolvers(): GraphqlResolvers {
+		this.checkMounts();
+
 		const resolvers: GraphqlResolvers = {};
 
 		// Add the collection resolvers
@@ -335,6 +522,7 @@ export class Graphql {
 			const typeResolvers = createSchemaResolvers(
 				this.env,
 				this.env.getService(schema.getReference()),
+				this.getMounts(schema),
 			);
 
 			for (const [type, fields] of Object.entries(typeResolvers)) {
@@ -348,24 +536,25 @@ export class Graphql {
 				const model = service.getModel();
 				const single = query.single || false;
 
+				const fields = model
+					.getPrimaryFields()
+					.concat(getFilterFields(model, query.filters));
+
 				agg[key] = async (_, actions, ctx) => {
-					// translate from reference to structure
-					const params = {};
-					const fields = model
-						.getPrimaryFields()
-						.concat(
-							(query.filters || []).map((ref) => model.getField(ref)),
-						);
-
-					for (const field of fields) {
-						const arg = actions[field.getReference()];
-
-						if (arg !== undefined) {
-							field.write(params, readArg(model, field, arg));
-						}
-					}
-
-					const res = await selectTracked(service, ctx, params, actions);
+					const records = await service.select(
+						ctx,
+						Object.assign(
+							{
+								actions,
+							},
+							withFilters(readFilters(model, fields, actions)),
+						),
+					);
+					const res = inflateTracked(
+						service,
+						ctx,
+						<GraphqlGenericType[]>records,
+					);
 
 					if (single) {
 						return res[0];

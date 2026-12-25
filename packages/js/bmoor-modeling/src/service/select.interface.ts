@@ -43,6 +43,16 @@ export interface ServiceSelectSort {
 	ascending: boolean;
 }
 
+// narrows down and orders what gets joined, paths are the other model's
+export interface ServiceSelectJoin {
+	where?: ServiceSelectExpression;
+	sort?: ServiceSelectSort[];
+	joins?: ServiceSelectJoins;
+}
+
+// by relationship reference, the results go on the relationship's mount
+export type ServiceSelectJoins = Record<string, ServiceSelectJoin>;
+
 export interface ServiceSelectType {
 	params?: DynamicObject; // shorthand, every value here is an eq condition
 	where?: ServiceSelectExpression;
@@ -51,5 +61,6 @@ export interface ServiceSelectType {
 		start: string;
 		limit: number;
 	};
+	joins?: ServiceSelectJoins;
 	actions?: ServiceSelectActionsType; // extras the adapter or a service fn handles
 }

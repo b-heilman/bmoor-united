@@ -35,5 +35,10 @@ export {
 export {QueryStatement} from './query/statement.ts';
 export {fitRow, fitValue, isList, isStructured} from './query/values.ts';
 export {Service} from './service.ts';
+export {
+	buildRelatedSelect,
+	readJoinValue,
+	selectRelated,
+} from './service/join.ts';
 export {fromExternalValue} from './service/select.ts';
 export {types} from './typing.ts';

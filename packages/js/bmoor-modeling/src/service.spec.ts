@@ -353,6 +353,128 @@ describe('@bmoor-modeling::Service', function () {
 				field3: 1,
 			});
 		});
+
+		it('should run on every value that is searched for', async function () {
+			const service = new Service(
+				new Model(serverCtx, {
+					reference: 'junk',
+					structure: {
+						id: 'id',
+						email: 'email',
+						tags: 'tags',
+					},
+					info: {
+						id: {
+							primary: true,
+							type: 'string',
+						},
+						email: {
+							type: 'string',
+						},
+						tags: {
+							type: 'string',
+							isMany: true,
+						},
+					},
+					hooks: {
+						tags: {
+							onDeflate(tags: string[]) {
+								if (tags) {
+									return tags.map((tag) => tag.toLowerCase());
+								} else {
+									return undefined;
+								}
+							},
+						},
+					},
+				}),
+				{
+					adapter,
+				},
+				{
+					onDeflate(ctx, datum) {
+						for (const key of ['id', 'email']) {
+							if (datum[key]) {
+								datum[key] = (<string>datum[key]).toLowerCase();
+							}
+						}
+					},
+				},
+			);
+			const read = stub(adapter, 'read').resolves([]);
+			const update = stub(adapter, 'update').resolves([]);
+			const remove = stub(adapter, 'delete').resolves(0);
+			const ref = {
+				id: 'A',
+			};
+
+			await service.read(callCtx, ref);
+			await service.update(callCtx, [
+				{
+					ref,
+					delta: {},
+				},
+			]);
+			await service.delete(callCtx, [ref]);
+			await service.select(callCtx, {
+				params: {
+					email: 'X@Y.Z',
+				},
+			});
+			await service.select(callCtx, {
+				where: {
+					conditions: [
+						{
+							path: 'email',
+							operator: 'in',
+							value: ['X@Y.Z', 'B@Y.Z'],
+						},
+						{
+							conditions: [
+								{
+									path: 'tags',
+									operator: 'eq',
+									value: 'Blue',
+								},
+							],
+						},
+					],
+				},
+			});
+
+			const res = [
+				read.getCall(0),
+				update.getCall(0),
+				remove.getCall(0),
+				read.getCall(2),
+			].map((call) => call.args[1].where.conditions[0]['value']);
+
+			expect(res).to.deep.equal([['a'], 'a', ['a'], 'x@y.z']);
+			expect(read.getCall(3).args[1].where).to.deep.equal({
+				conditions: [
+					{
+						series: 'junk',
+						path: 'email',
+						operator: 'in',
+						value: ['x@y.z', 'b@y.z'],
+					},
+					{
+						conditions: [
+							{
+								series: 'junk',
+								path: 'tags',
+								operator: 'eq',
+								value: 'blue',
+							},
+						],
+					},
+				],
+			});
+			// it's the caller's, so it stays the way it was
+			expect(ref).to.deep.equal({
+				id: 'A',
+			});
+		});
 	});
 
 	describe('crud methods', function () {

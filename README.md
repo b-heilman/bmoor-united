@@ -46,7 +46,7 @@ graph BT
     modeling["@bmoor/modeling"] --> compiler & context & object & path & schema
     graphCompute["@bmoor/graph-compute"] --> compute & context & graph & index
 
-    modelingServices["@bmoor/modeling-services"] --> context & modeling & schema
+    modelingServices["@bmoor/modeling-services"] --> context & error & modeling & schema
     adapterMemory["@bmoor/adapter-memory"] --> context & error & modeling & path
     adapterFile["@bmoor/adapter-file"] --> adapterMemory & context & error & modeling & path
     adapterSql["@bmoor/adapter-sql"] --> context & error & modeling
@@ -95,7 +95,7 @@ Layer 0   error   compare   compiler   index   timing
 └── @bmoor/path              path parsing and mapping                ← compare, compiler, object
     └── @bmoor/schema        schemas, fields, validation, builders  ← compare, error, object, path, string
         └── @bmoor/modeling  models built on schemas                ← compiler, context, object, path, schema
-            ├── @bmoor/modeling-services                            ← context, modeling, schema
+            ├── @bmoor/modeling-services                            ← context, error, modeling, schema
             ├── @bmoor/adapter-sql       postgres and sqlite       ← context, error, modeling
             ├── @bmoor/adapter-mongo     mongo collections         ← context, error, modeling, path
             └── @bmoor/adapter-memory    in-memory storage         ← context, error, modeling, path

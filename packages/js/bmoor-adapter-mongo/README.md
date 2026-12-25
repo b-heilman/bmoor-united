@@ -91,7 +91,7 @@ Leave the id out on create, and it comes back with the one that was made.
   array matches if it's equal or has an equal item.
 - Mongo doesn't look inside of lists in lists, so `x[][]` can be stored but not filtered.
 - Select actions without an `fn` go to the adapter, and this one throws on them. It also
-  throws on joins.
+  throws on requests for more than one model, services join through each other instead.
 
 ## Specs
 

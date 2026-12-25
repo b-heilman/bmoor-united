@@ -253,7 +253,7 @@ export function selectRows<T extends object>(
 ): T[] {
 	const select = request.select;
 
-	// TODO: joins, once I know if the adapter or the service handles them
+	// services join through each other, so this only comes from a hand built request
 	if (select.models.length > 1) {
 		throw create('can not join rows', {
 			code: 'BM_MODELING_ROWS_JOIN',

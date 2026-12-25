@@ -2,6 +2,7 @@ import {ContextSecurityInterface} from '@bmoor/context';
 import type {ServiceContextInterface} from '@bmoor/modeling';
 import {
 	FieldReference,
+	RelationshipReference,
 	SchemaReference,
 	TypingReference,
 } from '@bmoor/schema';
@@ -43,13 +44,22 @@ export interface GraphqlQuery {
 		params?: GraphqlQueryParams;
 	};
 	single?: boolean;
-	// fields that can be passed as optional args, each one is an eq filter
+	// fields that can be passed as optional args, a list matches any of its values
 	filters?: FieldReference[];
 	// TODO: relationships to follow
 }
 
+export interface GraphqlMount {
+	filters?: FieldReference[]; // like a query's, but fields of the other model
+}
+
 export interface GraphqlJSON {
 	query: Record<GraphqlQueryReference, GraphqlQuery>;
+	// settings for the mount of a relationship, by the schema that has it
+	mounts?: Record<
+		SchemaReference,
+		Record<RelationshipReference, GraphqlMount>
+	>;
 	// eslint-disable-next-line  @typescript-eslint/no-explicit-any
 	customTypes?: Record<string, any>;
 }

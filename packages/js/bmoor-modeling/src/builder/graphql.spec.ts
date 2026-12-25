@@ -237,8 +237,8 @@ describe('@bmoor/schema :: BuilderGraphql', function () {
 		expect(formatter.toJSON()).to.deep.equal({
 			id: 'ID!',
 			otherId: 'String!',
-			'parent(hello: String, eins: String, zwei: Float)': 's2',
-			'mount(foo: String)': '[s1]',
+			'parent(eins: String, zwei: Float)': 's2',
+			mount: '[s1]',
 		});
 
 		expect(formatter.toString().replace(/\s/g, '')).to.deep.equal(
@@ -246,8 +246,8 @@ describe('@bmoor/schema :: BuilderGraphql', function () {
 			type s3 {
 			id: ID!
 			otherId: String!
-			parent(hello: String, eins: String, zwei: Float): s2
-			mount(foo: String): [s1]
+			parent(eins: String, zwei: Float): s2
+			mount: [s1]
 			}
 		`.replace(/\s/g, ''),
 		);

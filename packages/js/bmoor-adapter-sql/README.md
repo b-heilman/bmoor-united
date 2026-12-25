@@ -75,7 +75,9 @@ return a `BIGINT` as text.
 - Every call is one statement, there are no transactions around several.
 - Select actions without an `fn` go to the adapter, and this one throws on them.
 
-`read` can also join. Build the request with `QueryStatement` from `@bmoor/modeling` and pass
+Services join through each other (`joins` in `select`), not in sql. If you need a real join,
+call the adapter's `read` yourself. That goes around the services, so no controllers or hooks
+run. Build the request with `QueryStatement` from `@bmoor/modeling` and pass
 `{select: statement.getSelect(), where: statement.getWhere()}`. The columns of every model
 end up in one row, so give the ones with the same name an `as`.
 

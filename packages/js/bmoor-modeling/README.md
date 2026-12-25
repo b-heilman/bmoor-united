@@ -110,8 +110,52 @@ await authors.select(callCtx, {
 `external` structure can't be used there.
 
 `callCtx` is the caller's security context (`ContextSecurityInterface` from
-`@bmoor/context`). For partial updates, pass `updateSchema` (a synthetic schema from
+`@bmoor/context`), plus a `getEnv()` that returns the environment. Joins need it to find the
+other services. For partial updates, pass `updateSchema` (a synthetic schema from
 `@bmoor/schema`) and updates are validated against it.
+
+### Searching and `onDeflate`
+
+What you search for is deflated like a record is, one value at a time: ids, `params`, `where`
+and joins. If a hook lowercases emails on the way into storage, searching for `Bob@X.com`
+finds `bob@x.com`. That asks two things of an `onDeflate` hook:
+
+- It can be handed a datum with only one field, so check that a value is there first.
+- What you read has to deflate back to what's stored. Lowercasing does, since doing it twice
+  changes nothing. If it adds a prefix, `onRead` has to take it off, or reading by an id you
+  were just given won't find it.
+
+### Joins
+
+`joins` fills in the mounts of a model's relationships, named by the relationship's
+reference:
+
+```ts
+// author has {reference: 'author-posts', type: 'toMany', mount: 'posts', fields: ['id'],
+// other: 'post', otherFields: ['authorId']}
+await authors.select(callCtx, {
+	joins: {
+		'author-posts': {
+			where: {conditions: [{path: 'views', operator: 'gt', value: 10}]},
+			sort: [{path: 'views', ascending: false}],
+			joins: {'post-comments': {}}, // joins on what was joined
+		},
+	},
+});
+// [{id: 'a-1', name: 'Bob', posts: [{id: 'p-2', authorId: 'a-1', views: 20}]}]
+```
+
+The service does the joining, not the adapter. It reads the other model through that model's
+own service, so its controller and hooks run, and the two can be in different storage. It's
+one read for each relationship, however many records there are.
+
+- Nothing related is `null` for a `toOne` and `[]` for a `toMany`. Every record comes back
+  either way, so `where` in a join only narrows down what gets mounted.
+- A mount in a list (`items[].product`) is joined for each item.
+- If the join field is a list (`tagIds`), it joins on any of its values.
+- Records that share a related one share the same object.
+- You can't sort or filter a model by what's joined to it, or limit how many are mounted.
+- `externalSelect` takes external paths in the joins too, and the mount has to be external.
 
 `@bmoor/adapter-memory` is a complete adapter to test with or copy from. If your storage
 can't filter or sort, `selectRows` answers a read from a list of rows:
@@ -134,7 +178,8 @@ adapter can use the matcher to find the rows to update or delete. How they behav
   the request's `fields` to know about `isMany`.
 - Nulls sort first ascending, last descending.
 - No `where` matches every row, an empty `or` matches none.
-- Joins aren't supported yet and throw.
+- A request for more than one model throws. Services don't make those, they join through each
+  other.
 
 A field can be another type in storage or outside. Give it a `storage` or `external` type
 and put it in that structure:

@@ -17,6 +17,9 @@ import type {
 	ServiceSelectType,
 } from './select.interface.ts';
 
+// a service's deflate, so its hooks run on what's searched for too
+type DeflateFn = (datum: DynamicObject) => DynamicObject;
+
 export function getStorageModel(model: ModelInterface): RequestModel {
 	// a mount is read through its relationship, it's never stored
 	const fields = model
@@ -66,29 +69,42 @@ function unwrapValue(value: unknown, original: unknown): unknown {
 	}
 }
 
-// run the value through the model's deflate so storage converters apply
+// deflates one value on its own, so it ends up the way a record's would be stored
 function toStorageValue(
-	model: ModelInterface,
 	field: ModelFieldInterface,
 	value: unknown,
+	deflate: DeflateFn,
 ): unknown {
 	const datum = {};
-	field.write(datum, wrapValue(field.getPath(), value));
 
-	return unwrapValue(field.readStorage(model.deflate(datum)), value);
+	let path = field.getPath();
+	// hooks and converters expect a list here, even when it's one item I'm looking for
+	if (
+		field.getInfo().isMany &&
+		!path.endsWith('[]') &&
+		value !== undefined &&
+		value !== null
+	) {
+		path += '[]';
+	}
+
+	field.write(datum, wrapValue(path, value));
+
+	return unwrapValue(field.readStorage(deflate(datum)), value);
 }
 
 // ids are filters too, so they're converted like any other value
 export function refWhere(
 	model: ModelInterface,
 	ref: DynamicObject,
+	deflate: DeflateFn,
 ): RequestWhereExpression {
 	return {
 		conditions: model.getPrimaryFields().map((field) => ({
 			series: model.getReference(),
 			path: field.getStoragePath(),
 			operator: 'eq',
-			value: toStorageValue(model, field, field.read(ref)),
+			value: toStorageValue(field, field.read(ref), deflate),
 		})),
 	};
 }
@@ -97,6 +113,7 @@ export function refWhere(
 export function idWhere(
 	model: ModelInterface,
 	ids: DynamicObject[],
+	deflate: DeflateFn,
 ): RequestWhereExpression {
 	const fields = model.getPrimaryFields();
 
@@ -110,7 +127,7 @@ export function idWhere(
 					path: field.getStoragePath(),
 					operator: 'in',
 					value: ids.map((id) =>
-						toStorageValue(model, field, field.read(id)),
+						toStorageValue(field, field.read(id), deflate),
 					),
 				},
 			],
@@ -119,7 +136,7 @@ export function idWhere(
 		return {
 			join: 'or',
 			conditions: ids.map((id) =>
-				Object.assign({join: 'and'}, refWhere(model, id)),
+				Object.assign({join: 'and'}, refWhere(model, id, deflate)),
 			),
 		};
 	}
@@ -159,6 +176,7 @@ function findField(
 function buildWhere(
 	model: ModelInterface,
 	expression: ServiceSelectExpression,
+	deflate: DeflateFn,
 ): RequestWhereExpression {
 	const rtn: RequestWhereExpression = {
 		conditions: [],
@@ -170,17 +188,17 @@ function buildWhere(
 
 	for (const condition of expression.conditions) {
 		if ('conditions' in condition) {
-			rtn.conditions.push(buildWhere(model, condition));
+			rtn.conditions.push(buildWhere(model, condition, deflate));
 		} else {
 			const field = findField(model, condition.path, false);
 
 			let value = null;
 			if (condition.operator === 'in') {
 				value = (<unknown[]>condition.value).map((v) =>
-					toStorageValue(model, field, v),
+					toStorageValue(field, v, deflate),
 				);
 			} else {
-				value = toStorageValue(model, field, condition.value);
+				value = toStorageValue(field, condition.value, deflate);
 			}
 
 			rtn.conditions.push(<RequestWhereCondition>{
@@ -195,11 +213,12 @@ function buildWhere(
 	return rtn;
 }
 
-// params come in already imploded to storage paths, since deflating them runs service hooks
+// params come in already imploded to storage paths
 export function buildRead(
 	model: ModelInterface,
 	query: ServiceSelectType,
 	storageParams: Record<string, unknown>,
+	deflate: DeflateFn,
 ): RequestRead {
 	const conditions: RequestWhereCondition[] = Object.entries(
 		storageParams,
@@ -213,12 +232,12 @@ export function buildRead(
 	// params and a where get and'ed together, alone either one is used as is
 	let where: RequestWhereExpression = null;
 	if (conditions.length && query.where) {
-		conditions.push(buildWhere(model, query.where));
+		conditions.push(buildWhere(model, query.where, deflate));
 		where = {
 			conditions,
 		};
 	} else if (query.where) {
-		where = buildWhere(model, query.where);
+		where = buildWhere(model, query.where, deflate);
 	} else if (conditions.length) {
 		where = {
 			conditions,
@@ -302,7 +321,8 @@ function fromExternalWhere(
 	return rtn;
 }
 
-// external selects use external paths and values, this turns them into the model's own
+// external selects use external paths and values, this turns them into the model's own.
+// Joins are left out, their results have to go on the external version
 export function fromExternalSelect(
 	model: ModelInterface,
 	query: ServiceSelectType,

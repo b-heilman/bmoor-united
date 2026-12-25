@@ -27,6 +27,7 @@
   "homepage": "https://github.com/b-heilman/bmoor-united/blob/main/packages/js/bmoor-modeling-services/README.md",
   "dependencies": {
     "@bmoor/context": "^1.0.0",
+    "@bmoor/error": "^1.0.0",
     "@bmoor/modeling": "^1.0.0",
     "@bmoor/schema": "^1.0.0"
   },
