@@ -2,7 +2,7 @@ import {DynamicObject} from '@bmoor/object';
 import {Path, PathInterface} from '@bmoor/path';
 import {Field, FieldType} from '@bmoor/schema';
 
-import {isTimestamp} from '../timestamp.ts';
+import type {ModelTyping} from './context.interface.ts';
 import type {
 	ModelFieldInfo,
 	ModelFieldInterface,
@@ -15,6 +15,7 @@ export class ModelField<T = unknown>
 {
 	source: ModelFieldJSON;
 	storagePath: PathInterface<T>;
+	externalType: FieldType;
 
 	constructor(schema: ModelFieldJSON) {
 		super(schema);
@@ -38,13 +39,24 @@ export class ModelField<T = unknown>
 		return this.source.externalPath || this.getPath();
 	}
 
+	// the model builds its converters once, so what's external gets decided once too
+	setTyping(typing: ModelTyping): void {
+		const type = typing.getType(this.getType());
+
+		if (type) {
+			this.externalType = type.alias.external;
+		} else {
+			this.externalType = undefined;
+		}
+	}
+
 	getExternalType(): FieldType {
 		const {external} = this.source.info;
 
 		if (external) {
 			return external;
-		} else if (isTimestamp(this.getType())) {
-			return 'string';
+		} else if (this.externalType) {
+			return this.externalType;
 		} else {
 			return this.getType();
 		}

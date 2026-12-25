@@ -565,6 +565,43 @@ describe('@bmoor/path - mapping', function () {
 			});
 		});
 
+		it('should run hooks on the values of a list', function () {
+			const mapping = new Mapping([
+				{
+					from: 'tags[]',
+					to: 'info.labels[]',
+					hook: (v) => 'z-' + v,
+				},
+				{
+					from: 'items[].name',
+					to: 'names[]',
+					hook: (v) => 'y-' + v,
+				},
+				{
+					from: 'grid[][]',
+					to: 'cells[][]',
+					hook: (v) => 'x-' + v,
+				},
+			]);
+			const res = mapping.transform({
+				tags: ['a', 'b'],
+				items: [
+					{
+						name: 'c',
+					},
+				],
+				grid: [['d'], ['e', 'f']],
+			});
+
+			expect(res).to.deep.equal({
+				info: {
+					labels: ['z-a', 'z-b'],
+				},
+				names: ['y-c'],
+				cells: [['x-d'], ['x-e', 'x-f']],
+			});
+		});
+
 		it('should leave off lists the source is missing', function () {
 			const mapping = new Mapping([
 				{

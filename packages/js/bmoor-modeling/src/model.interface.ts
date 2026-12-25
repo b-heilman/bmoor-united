@@ -64,6 +64,7 @@ export interface ModelInterface<
 	// Internal representation to external
 	inflate(input: InternalT['structure']): ExternalT['structure'];
 	fromInflated(input: ExternalT['structure']): InternalT['structure'];
+	readExternal(field: ModelFieldInterface, value: unknown): unknown;
 
 	implode(datum: InternalT['structure']): Record<string, unknown>;
 	explode(datum: Record<string, unknown>): InternalT['structure'];

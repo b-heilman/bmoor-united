@@ -116,6 +116,61 @@ describe('@bmoor/adapter-file', function () {
 				]);
 			});
 
+			it('should read back dates', async function () {
+				const dates = new Service(
+					new Model(new ModelContext(hooks, converter), {
+						reference: 'visit',
+						info: {
+							id: {
+								type: 'string',
+								primary: true,
+							},
+							at: {
+								type: 'datetime',
+							},
+							others: {
+								type: 'datetime',
+								isMany: true,
+							},
+						},
+						structure: {
+							id: 'id',
+							info: {
+								at: 'at',
+							},
+							others: 'others',
+						},
+					}),
+					{
+						adapter: new FileAdapter({
+							store,
+							extension,
+						}),
+					},
+				);
+				const rows = [
+					{
+						id: 'a',
+						info: {
+							at: new Date(1704153600123),
+						},
+						others: [new Date(0)],
+					},
+				];
+
+				await dates.create(ctx, structuredClone(rows));
+
+				const res = await dates.select(ctx, {
+					params: {
+						info: {
+							at: new Date(1704153600123),
+						},
+					},
+				});
+
+				expect(res).to.deep.equal(rows);
+			});
+
 			it('should read what another adapter wrote', async function () {
 				const other = new Service(model, {
 					adapter: new FileAdapter({

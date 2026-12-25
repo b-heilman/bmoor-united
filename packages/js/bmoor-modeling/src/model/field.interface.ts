@@ -6,6 +6,8 @@ import {
 	FieldType,
 } from '@bmoor/schema';
 
+import type {ModelTyping} from './context.interface.ts';
+
 export interface ModelFieldInfo extends FieldInfo {
 	external?: FieldType;
 	storage?: FieldType;
@@ -23,6 +25,7 @@ export interface ModelFieldInterface<T = any> extends FieldInterface<T> {
 	getStoragePath(): string;
 	getExternalPath(): string;
 	getExternalType(): FieldType;
+	setTyping(typing: ModelTyping): void;
 	readStorage(root: DynamicObject<T>): T;
 	writeStorage(root: DynamicObject<T>, v: T);
 }

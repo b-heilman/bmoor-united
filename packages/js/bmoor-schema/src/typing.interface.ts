@@ -5,15 +5,12 @@ export interface TypingAlias {
 	json: string;
 	typescript: string;
 	python: string;
-}
-
-export interface TypingInfo {
-	validations: string[];
+	external?: TypingReference; // what it is on the outside, has to be a json type
 }
 
 export interface TypingJSON<T extends TypingAlias> {
 	alias: T;
-	info: TypingInfo;
+	validations?: string[];
 }
 
 export interface TypingInterface<TypeT extends TypingAlias = TypingAlias> {

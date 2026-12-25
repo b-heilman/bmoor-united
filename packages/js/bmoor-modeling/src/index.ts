@@ -47,5 +47,4 @@ export {
 	selectRelated,
 } from './service/join.ts';
 export {fromExternalValue, getStorageModel} from './service/select.ts';
-export {isTimestamp, textToTimestamp} from './timestamp.ts';
 export {types} from './typing.ts';

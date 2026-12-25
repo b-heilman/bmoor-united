@@ -65,6 +65,7 @@ export const converter = new Converter({
 		},
 		timestamp_ms: (v: string) => textToTimestamp('timestamp_ms', v),
 		timestamp_s: (v: string) => textToTimestamp('timestamp_s', v),
+		datetime: (v: string) => textToTimestamp('datetime', v),
 	},
 	json: {
 		string: (v: object) => {
@@ -74,9 +75,16 @@ export const converter = new Converter({
 	timestamp_ms: {
 		string: (v: number) => timestampToText('timestamp_ms', v),
 		timestamp_s: changeUnit('timestamp_ms', 'timestamp_s'),
+		datetime: changeUnit('timestamp_ms', 'datetime'),
 	},
 	timestamp_s: {
 		string: (v: number) => timestampToText('timestamp_s', v),
 		timestamp_ms: changeUnit('timestamp_s', 'timestamp_ms'),
+		datetime: changeUnit('timestamp_s', 'datetime'),
+	},
+	datetime: {
+		string: (v: Date) => timestampToText('datetime', v),
+		timestamp_ms: changeUnit('datetime', 'timestamp_ms'),
+		timestamp_s: changeUnit('datetime', 'timestamp_s'),
 	},
 });

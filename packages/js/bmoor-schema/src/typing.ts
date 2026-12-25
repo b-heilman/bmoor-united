@@ -1,3 +1,5 @@
+import {create} from '@bmoor/error';
+
 import type {
 	TypingAlias,
 	TypingInterface,
@@ -5,12 +7,49 @@ import type {
 	TypingReference,
 } from './typing.interface.ts';
 
+// the outside gets json, so an external type has to be one that already is
+const jsonTypes: TypingReference[] = [
+	'string',
+	'number',
+	'int',
+	'float',
+	'boolean',
+	'object',
+	'json',
+];
+
+function checkType(
+	type: TypingReference,
+	{alias: {external}}: TypingJSON<TypingAlias>,
+): void {
+	if (external && !jsonTypes.includes(external)) {
+		throw create('external type is not a json type', {
+			code: 'BM_SCHEMA_TYPE_EXTERNAL',
+			context: {
+				type,
+				external,
+				allowed: jsonTypes,
+			},
+		});
+	}
+}
+
+function checkTypes(
+	types: Record<TypingReference, TypingJSON<TypingAlias>>,
+): void {
+	for (const [type, info] of Object.entries(types)) {
+		checkType(type, info);
+	}
+}
+
 export class Typing<
 	TypeT extends TypingAlias = TypingAlias,
 > implements TypingInterface<TypeT> {
 	index: Record<TypingReference, TypingJSON<TypeT>>;
 
 	constructor(types: Record<TypingReference, TypingJSON<TypeT>> = {}) {
+		checkTypes(types);
+
 		this.index = types;
 	}
 
@@ -19,10 +58,14 @@ export class Typing<
 	}
 
 	define(types: Record<TypingReference, TypingJSON<TypeT>>) {
+		checkTypes(types);
+
 		this.index = {...this.index, ...types};
 	}
 
 	addType(type: TypingReference, info: TypingJSON<TypeT>) {
+		checkType(type, info);
+
 		this.index[type] = info;
 	}
 
@@ -36,17 +79,17 @@ export class Typing<
 
 	addValidation(type: TypingReference, validation: string) {
 		if (type in this.index) {
-			const validations = this.index[type].info.validations;
+			const info = this.index[type];
 
-			validations.push(validation);
+			info.validations = (info.validations || []).concat(validation);
 		}
 	}
 
 	removeValidation(type: TypingReference, validation: string) {
 		if (type in this.index) {
-			const validations = this.index[type].info.validations;
+			const info = this.index[type];
 
-			this.index[type].info.validations = validations.filter(
+			info.validations = (info.validations || []).filter(
 				(v) => v !== validation,
 			);
 		}
@@ -60,9 +103,7 @@ export class Typing<
 		for (const [key, value] of Object.entries(this.index)) {
 			def[key] = {
 				alias: <ExtendedT>(<unknown>{...value.alias, ...types[key]}),
-				info: {
-					validations: value.info.validations.slice(0),
-				},
+				validations: (value.validations || []).slice(0),
 			};
 		}
 
@@ -76,9 +117,7 @@ export class Typing<
 			// need to do a deep copy
 			def[key] = {
 				alias: {...value.alias},
-				info: {
-					validations: value.info.validations.slice(0),
-				},
+				validations: (value.validations || []).slice(0),
 			};
 		}
 
@@ -93,9 +132,7 @@ export const types = new Typing<TypingAlias>({
 			typescript: 'string',
 			python: 'str',
 		},
-		info: {
-			validations: ['string'],
-		},
+		validations: ['string'],
 	},
 	number: {
 		alias: {
@@ -103,9 +140,7 @@ export const types = new Typing<TypingAlias>({
 			typescript: 'number',
 			python: 'float',
 		},
-		info: {
-			validations: ['number'],
-		},
+		validations: ['number'],
 	},
 	int: {
 		alias: {
@@ -113,30 +148,35 @@ export const types = new Typing<TypingAlias>({
 			typescript: 'number',
 			python: 'int',
 		},
-		info: {
-			validations: ['number', 'int'],
-		},
+		validations: ['number', 'int'],
 	},
-	// since the epoch
+	// numbers since the epoch
 	timestamp_ms: {
 		alias: {
 			json: 'number',
 			typescript: 'number',
 			python: 'int',
+			external: 'string',
 		},
-		info: {
-			validations: ['number', 'int'],
-		},
+		validations: ['number', 'int'],
 	},
 	timestamp_s: {
 		alias: {
 			json: 'number',
 			typescript: 'number',
 			python: 'int',
+			external: 'string',
 		},
-		info: {
-			validations: ['number', 'int'],
+		validations: ['number', 'int'],
+	},
+	datetime: {
+		alias: {
+			json: 'string',
+			typescript: 'Date',
+			python: 'datetime',
+			external: 'string',
 		},
+		validations: ['datetime'],
 	},
 	float: {
 		alias: {
@@ -144,9 +184,7 @@ export const types = new Typing<TypingAlias>({
 			typescript: 'number',
 			python: 'float',
 		},
-		info: {
-			validations: ['number', 'float'],
-		},
+		validations: ['number', 'float'],
 	},
 	boolean: {
 		alias: {
@@ -154,9 +192,7 @@ export const types = new Typing<TypingAlias>({
 			typescript: 'boolean',
 			python: 'bool',
 		},
-		info: {
-			validations: ['bool'],
-		},
+		validations: ['bool'],
 	},
 	// POJO generic
 	object: {
@@ -165,9 +201,7 @@ export const types = new Typing<TypingAlias>({
 			typescript: 'object',
 			python: 'dict',
 		},
-		info: {
-			validations: ['object'],
-		},
+		validations: ['object'],
 	},
 	// any structured value, there are converters to go between this and a string
 	json: {
@@ -176,9 +210,7 @@ export const types = new Typing<TypingAlias>({
 			typescript: 'object',
 			python: 'dict',
 		},
-		info: {
-			validations: [],
-		},
+		validations: [],
 	},
 	// Array is now an attribute
 });

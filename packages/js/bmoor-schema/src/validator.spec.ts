@@ -331,6 +331,36 @@ describe('@bmoor/schema :: Validator', function () {
 		});
 	});
 
+	describe('type : datetime', function () {
+		it('should only take a real date', async function () {
+			validator.setDictionary(new Dictionary<TypingAlias>(types));
+
+			const field = new Field({
+				path: 'value',
+				info: {
+					type: 'datetime',
+				},
+			});
+			const res = [];
+
+			for (const value of [
+				new Date(0),
+				new Date(NaN),
+				'2024-01-02',
+				null,
+			]) {
+				res.push(await validator.validateField({value}, field));
+			}
+
+			expect(res).to.deep.equal([
+				null,
+				'is not a date',
+				'is not a date',
+				null,
+			]);
+		});
+	});
+
 	describe('missing validations', function () {
 		it('should still work', async function () {
 			const myTypes = types.clone();
@@ -344,9 +374,7 @@ describe('@bmoor/schema :: Validator', function () {
 					typescript: 'junk',
 					python: 'junk',
 				},
-				info: {
-					validations: ['missing'],
-				},
+				validations: ['missing'],
 			});
 
 			expect(types.getType('missing')).to.equal(null);
@@ -517,9 +545,7 @@ describe('@bmoor/schema :: Validator', function () {
 					typescript: 'any',
 					python: 'Any',
 				},
-				info: {
-					validations: [],
-				},
+				validations: [],
 			});
 
 			validator.setDictionary(new Dictionary<TypingAlias>(myTypes));

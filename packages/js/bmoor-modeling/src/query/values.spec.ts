@@ -94,6 +94,28 @@ describe('@bmoor/modeling :: query/values', function () {
 			]);
 		});
 
+		it('should turn text and numbers into dates', function () {
+			const res = fitAll('datetime', [
+				new Date(1704153600000),
+				'2024-01-02',
+				'2024-01-02 01:00:00+01',
+				1704153600000,
+				'',
+				'abc',
+				new Date(NaN),
+			]);
+
+			expect(res).to.deep.equal([
+				new Date(1704153600000),
+				new Date(1704153600000),
+				new Date(1704153600000),
+				new Date(1704153600000),
+				null,
+				'failed',
+				'failed',
+			]);
+		});
+
 		it('should force booleans', function () {
 			const res = fitAll('boolean', [
 				'TRUE',

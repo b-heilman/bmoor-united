@@ -1,4 +1,5 @@
 import {join} from 'node:path';
+import {isDeepStrictEqual} from 'node:util';
 
 import {FileAdapter, LocalStore} from '@bmoor/adapter-file';
 import {Context} from '@bmoor/context';
@@ -356,7 +357,12 @@ export class Studio {
 			}
 
 			for (const field of model.getPrimaryFields()) {
-				if (field.read(ref) !== field.read(<StudioRecordRef>record)) {
+				if (
+					!isDeepStrictEqual(
+						field.read(ref),
+						field.read(<StudioRecordRef>record),
+					)
+				) {
 					throw create('primary fields can not change', {
 						code: 'STUDIO_PRIMARY_CHANGED',
 						status: 400,

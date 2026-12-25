@@ -276,11 +276,15 @@ export function fromExternalValue(
 	field: ModelFieldInterface,
 	value: unknown,
 ): unknown {
-	const datum = {};
-	const path = field.getExternalPath();
-	new Path(path).write(datum, wrapValue(path, value));
+	if (model.getExternalFields().includes(field)) {
+		const datum = {};
+		const path = field.getExternalPath();
+		new Path(path).write(datum, wrapValue(path, value));
 
-	return unwrapValue(field.read(model.fromInflated(datum)), value);
+		return unwrapValue(field.read(model.fromInflated(datum)), value);
+	} else {
+		return model.readExternal(field, value);
+	}
 }
 
 function fromExternalWhere(

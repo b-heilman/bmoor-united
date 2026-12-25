@@ -161,9 +161,7 @@ describe('@bmoor/schema :: Knowledge', function () {
 					typescript: 'Date',
 					python: 'datetime',
 				},
-				info: {
-					validations: [],
-				},
+				validations: [],
 			});
 			dict.addSchema(
 				new Schema({

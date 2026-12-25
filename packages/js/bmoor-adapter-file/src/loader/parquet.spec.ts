@@ -23,6 +23,15 @@ describe('@bmoor/adapter-file :: ParquetLoader', function () {
 			type: 'timestamp_ms',
 		},
 		{
+			path: 'madeAt',
+			type: 'datetime',
+		},
+		{
+			path: 'dates',
+			type: 'datetime',
+			isMany: true,
+		},
+		{
 			path: 'isLive',
 			type: 'boolean',
 		},
@@ -60,6 +69,8 @@ describe('@bmoor/adapter-file :: ParquetLoader', function () {
 				'id: UTF8',
 				'info.views: DOUBLE',
 				'createdAt: INT64',
+				'madeAt: TIMESTAMP_MILLIS',
+				'dates: JSON',
 				'isLive: BOOLEAN',
 				'tags[].name: JSON',
 				'extra: JSON',
@@ -74,6 +85,8 @@ describe('@bmoor/adapter-file :: ParquetLoader', function () {
 						views: 1.5,
 					},
 					createdAt: 1797650677342,
+					madeAt: new Date(1797650677342),
+					dates: [new Date(0)],
 					isLive: false,
 					tags: [
 						{

@@ -122,8 +122,11 @@ function writeArray(
 	} else if (info.leafRef) {
 		// reading .foo[]
 		// NOTE: I feel like there's a bug here, but I have unit tests passing...
-		src[info.ref].map((datum, i) => {
-			tgt[i] = datum[info.leafRef];
+		const values = src[info.ref].map((datum) => datum[info.leafRef]);
+
+		// the list has the hook, there's nothing after it that could
+		info.exp.eval(values).map((value, i) => {
+			tgt[i] = value;
 		});
 	} else {
 		const arrayRef = info.sources[offset];

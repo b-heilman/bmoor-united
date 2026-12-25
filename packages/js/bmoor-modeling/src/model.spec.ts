@@ -2,10 +2,11 @@ import {expect} from 'chai';
 
 import type {ContextualError} from '@bmoor/error';
 
-import {converter} from './converter.ts';
+import {Converter, converter} from './converter.ts';
 import {Hooker, hooks} from './hooker.ts';
 import {Model} from './model.ts';
 import {ModelContext} from './model/context.ts';
+import {types} from './typing.ts';
 
 describe('@bmoor-modeling::Model', function () {
 	let ctx;
@@ -369,6 +370,124 @@ describe('@bmoor-modeling::Model', function () {
 					bar: 2,
 				},
 			});
+		});
+	});
+
+	describe('types with an external', function () {
+		const typing = types.clone();
+		const colors = new Converter({
+			color: {
+				string: (v: number) => '#' + v.toString(16).padStart(6, '0'),
+			},
+			string: {
+				color: (v: string) => parseInt(v.substring(1), 16),
+			},
+		});
+		const info = {
+			id: {
+				type: 'string',
+				primary: true,
+			},
+			main: {
+				type: 'color',
+			},
+			others: {
+				type: 'color',
+				isMany: true,
+			},
+			layer: {
+				type: 'color',
+			},
+		};
+		const structure = {
+			id: 'id',
+			main: 'main',
+			others: 'others',
+			layers: ['layer'],
+		};
+
+		before(function () {
+			typing.addType('color', {
+				alias: {
+					json: 'number',
+					typescript: 'number',
+					python: 'int',
+					graphql: 'Int',
+					external: 'string',
+				},
+				validations: ['number', 'int'],
+			});
+		});
+
+		it('should convert one value at a time', function () {
+			const model = new Model(new ModelContext(hooks, colors, typing), {
+				reference: 'junk',
+				info,
+				structure,
+			});
+			const datum = {
+				id: 'a',
+				main: 255,
+				others: [1, null],
+				layers: [2, 3],
+			};
+			const res = model.inflate(datum);
+
+			expect(res).to.deep.equal({
+				id: 'a',
+				main: '#0000ff',
+				others: ['#000001', null],
+				layers: ['#000002', '#000003'],
+			});
+			expect(model.fromInflated(res)).to.deep.equal(datum);
+			expect(model.getField('main').getExternalType()).to.equal('string');
+		});
+
+		it('should convert with an external structure', function () {
+			const model = new Model(new ModelContext(hooks, colors, typing), {
+				reference: 'junk',
+				info,
+				structure,
+				external: {
+					id: 'id',
+					colors: {
+						more: 'others',
+						list: ['layer'],
+					},
+				},
+			});
+			const res = model.inflate({
+				id: 'a',
+				main: 255,
+				others: [1, null],
+				layers: [2, 3],
+			});
+
+			expect(res).to.deep.equal({
+				id: 'a',
+				colors: {
+					more: ['#000001', null],
+					list: ['#000002', '#000003'],
+				},
+			});
+			expect(
+				model.readExternal(model.getField('main'), '#0000ff'),
+			).to.equal(255);
+		});
+
+		it('should fail when nothing converts it', function () {
+			let res = null;
+			try {
+				new Model(new ModelContext(hooks, converter, typing), {
+					reference: 'junk',
+					info,
+					structure,
+				});
+			} catch (ex) {
+				res = (<ContextualError>ex).contexts[0].code;
+			}
+
+			expect(res).to.equal('BM_MODELING_NO_CONVERTER');
 		});
 	});
 

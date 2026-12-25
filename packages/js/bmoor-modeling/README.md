@@ -217,18 +217,6 @@ storage: {
 },
 ```
 
-`timestamp_ms` and `timestamp_s` are whole numbers in the model and in storage, and an iso string
-on the outside (`external*` methods and GraphQL), with or without an `external` structure:
-
-| | Model and storage | Outside |
-| --- | --- | --- |
-| `timestamp_ms` | `1704153600000` | `'2024-01-02T00:00:00.000Z'` |
-| `timestamp_s` | `1704153600` | `'2024-01-02T00:00:00.000Z'` |
-
-Coming in, `2024-01-02` works too, and a time without a zone is utc. Anything else throws
-`BM_MODELING_DATE`. Seconds drop the ms. The timestamp hooks write what the field's type counts.
-Set `external: 'timestamp_ms'` to keep the number on the outside.
-
 A list has to be a list in every structure: `tags[].name` can be stored as `tag_names[]` or
 `labels[].text`, but `new Model` throws for `tag_names`.
 
@@ -237,6 +225,59 @@ Every model needs a primary field, `new Model` throws without one. Mark several 
 
 `new Model` throws if a type has no converter in both directions, so call
 `converter.addConverter(from, to, fn)` first.
+
+## Types
+
+A type can say what it is on the outside, in the `external*` methods and GraphQL. Fields don't have
+to set anything for it, and the model doesn't need an `external` structure:
+
+| | Model | Outside |
+| --- | --- | --- |
+| `timestamp_ms` | `1704153600000` | `'2024-01-02T00:00:00.000Z'` |
+| `timestamp_s` | `1704153600` | `'2024-01-02T00:00:00.000Z'` |
+| `datetime` | `new Date(1704153600000)` | `'2024-01-02T00:00:00.000Z'` |
+
+Coming in, `2024-01-02` works too, and a time without a zone is utc. Anything else throws
+`BM_MODELING_DATE`. The timestamp hooks write what the field's type is. The timestamps are the same
+number in every storage, a `datetime` uses the storage's own type if it has one.
+
+To add your own, say what it is and how it converts:
+
+```ts
+import {converter, types} from '@bmoor/modeling';
+
+// a number everywhere, but '#0000ff' on the outside
+types.addType('color', {
+	alias: {
+		json: 'number',
+		typescript: 'number',
+		python: 'int',
+		graphql: 'Int', // only used if a field keeps it on the outside
+		external: 'string',
+	},
+	validations: ['number', 'int'],
+});
+
+converter.addConverter(
+	'color',
+	'string',
+	(v: number) => '#' + v.toString(16).padStart(6, '0'),
+);
+converter.addConverter('string', 'color', (v: string) =>
+	parseInt(v.substring(1), 16),
+);
+```
+
+Then it's `type: 'color'` on a field. Do this before you make the models, they look it up once.
+
+- `external` has to be a json type: `string`, `number`, `int`, `float`, `boolean`, `object` or
+  `json`. Leave it out if the value already is one.
+- These converters get one value at a time, never a list or a null.
+- Adapters keep their own types. For sql give it a column type:
+  `new SqlAdapter({types: {color: 'INTEGER'}, ...})`. The others store the value as it is.
+- A field's own `external` wins over its type's, so `external: 'color'` keeps the number.
+- If you have a `Typing` of your own instead of `types`, pass it to both:
+  `new ModelContext(hooks, converter, typing)` and `new EnvironmentContext(typing)`.
 
 `BuilderGraphql` writes the GraphQL type for one model:
 

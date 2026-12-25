@@ -13,12 +13,10 @@ import {
 	buildRelatedSelect,
 	dictToGraphql,
 	fromExternalValue,
-	isTimestamp,
 	pathToKeys,
 	readJoinValue,
 	selectRelated,
 	stripList,
-	textToTimestamp,
 	trackScalar,
 	wrapMany,
 } from '@bmoor/modeling';
@@ -211,25 +209,6 @@ function createMountReader(
 	};
 }
 
-// args are named by field reference, but hold external values
-function readArg(
-	model: ModelInterface,
-	field: ModelFieldInterface,
-	value: unknown,
-): unknown {
-	const type = field.getType();
-
-	if (model.getExternalFields().includes(field)) {
-		return fromExternalValue(model, field, value);
-	} else if (isTimestamp(type) && field.getExternalType() === 'string') {
-		// the arg is still a string, even without a place in the external structure
-		return textToTimestamp(type, value);
-	} else {
-		// not external, so there's nothing to convert
-		return value;
-	}
-}
-
 function getFilterFields(
 	model: ModelInterface,
 	refs: FieldReference[],
@@ -251,7 +230,8 @@ function getFilterFields(
 	});
 }
 
-// only for the args that were passed, null looks for what's missing
+// args are named by field reference, but hold external values.  Only for the ones that were
+// passed, null looks for what's missing
 function readFilters(
 	model: ModelInterface,
 	fields: ModelFieldInterface[],
@@ -273,13 +253,13 @@ function readFilters(
 				rtn.push({
 					path,
 					operator: 'in',
-					value: arg.map((v) => readArg(model, field, v)),
+					value: arg.map((v) => fromExternalValue(model, field, v)),
 				});
 			} else {
 				rtn.push({
 					path,
 					operator: 'eq',
-					value: readArg(model, field, arg),
+					value: fromExternalValue(model, field, arg),
 				});
 			}
 		}

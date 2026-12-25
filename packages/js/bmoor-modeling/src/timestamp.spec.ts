@@ -7,7 +7,6 @@ import {hooks} from './hooker.ts';
 import type {ModelSettings} from './model.interface.ts';
 import {Model} from './model.ts';
 import {ModelContext} from './model/context.ts';
-import {convertPath} from './timestamp.ts';
 
 describe('@bmoor/modeling :: timestamp', function () {
 	const time = 1704153600000;
@@ -37,14 +36,23 @@ describe('@bmoor/modeling :: timestamp', function () {
 						seen: {
 							type: 'timestamp_ms',
 						},
+						date: {
+							type: 'datetime',
+						},
+						dateList: {
+							type: 'datetime',
+							isMany: true,
+						},
 					},
 					structure: {
 						id: 'id',
 						dates: {
 							ms: 'inMs',
 							s: 'inS',
+							date: 'date',
 						},
 						list: 'list',
+						dateList: 'dateList',
 						views: [
 							{
 								seen: 'seen',
@@ -78,6 +86,18 @@ describe('@bmoor/modeling :: timestamp', function () {
 			]);
 		});
 
+		it('should go between dates and the rest', function () {
+			const date = new Date(time);
+			const res = [
+				converter.getConverter('string', 'datetime')(text),
+				converter.getConverter('datetime', 'string')([date, null]),
+				converter.getConverter('datetime', 'timestamp_s')(date),
+				converter.getConverter('timestamp_s', 'datetime')(time / 1000),
+			];
+
+			expect(res).to.deep.equal([date, [text, null], time / 1000, date]);
+		});
+
 		it('should fail on what is not a date', function () {
 			const read = converter.getConverter('string', 'timestamp_ms');
 			const res = ['yesterday', '', '1704153600000', 5].map((value) => {
@@ -103,8 +123,10 @@ describe('@bmoor/modeling :: timestamp', function () {
 			dates: {
 				ms: time,
 				s: time / 1000,
+				date: new Date(time),
 			},
 			list: [time / 1000, null],
+			dateList: [new Date(time)],
 			views: [
 				{
 					seen: time,
@@ -121,8 +143,10 @@ describe('@bmoor/modeling :: timestamp', function () {
 			dates: {
 				ms: text,
 				s: text,
+				date: text,
 			},
 			list: [text, null],
+			dateList: [text],
 			views: [
 				{
 					seen: text,
@@ -231,22 +255,27 @@ describe('@bmoor/modeling :: timestamp', function () {
 					text: {
 						type: 'string',
 					},
+					date: {
+						type: 'datetime',
+					},
 				},
 				structure: {
 					id: 'id',
 					ms: 'ms',
 					s: 's',
 					text: 'text',
+					date: 'date',
 				},
 				hooks: {
 					ms: 'createTimestamp',
 					s: 'createTimestamp',
 					text: 'createTimestamp',
+					date: 'createTimestamp',
 				},
 			});
 
 			const before = Date.now();
-			const res = <{ms: number; s: number; text: string}>(
+			const res = <{ms: number; s: number; text: string; date: Date}>(
 				model.onCreate({})
 			);
 			const after = Date.now();
@@ -259,36 +288,9 @@ describe('@bmoor/modeling :: timestamp', function () {
 			expect(
 				Date.parse(res.text) >= before && Date.parse(res.text) <= after,
 			).to.equal(true);
-		});
-	});
-
-	describe('convertPath', function () {
-		it('should go through lists of lists', function () {
-			const res = convertPath(
-				{
-					a: [
-						{
-							b: [1, 2],
-						},
-						{
-							b: null,
-						},
-					],
-				},
-				'a[].b[]',
-				(value) => value && (<number[]>value).map((v) => v + 1),
-			);
-
-			expect(res).to.deep.equal({
-				a: [
-					{
-						b: [2, 3],
-					},
-					{
-						b: null,
-					},
-				],
-			});
+			expect(
+				res.date.getTime() >= before && res.date.getTime() <= after,
+			).to.equal(true);
 		});
 	});
 });

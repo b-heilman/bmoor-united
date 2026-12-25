@@ -93,10 +93,11 @@ function parseCell(field: RequestField, cell: string): unknown {
 function serializeCell(field: RequestField, value: unknown): string {
 	if (value === undefined || value === null) {
 		return undefined;
-	} else if (
-		typeof value === 'object' ||
-		(field && (isList(field) || isStructured(field)))
-	) {
+	} else if (field && (isList(field) || isStructured(field))) {
+		return JSON.stringify(value);
+	} else if (value instanceof Date) {
+		return value.toISOString();
+	} else if (typeof value === 'object') {
 		return JSON.stringify(value);
 	} else {
 		return String(value);

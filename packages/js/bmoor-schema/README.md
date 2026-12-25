@@ -118,12 +118,47 @@ generateTypescript(dict, post);
 // }
 ```
 
-The types are `string`, `number`, `int`, `float`, `boolean`, `timestamp_ms`,
-`timestamp_s`, `object` and `json`. The timestamps are whole numbers since the epoch, in ms or
-seconds.
+## Types
 
-`addSchema` throws if a field's type isn't in the typing, so add your own with
-`types.addType(...)` before the schemas that use them. A list is `isMany: true` on the
+| Type | Is a | On the outside |
+| --- | --- | --- |
+| `string` | string | |
+| `number`, `int`, `float` | number | |
+| `boolean` | boolean | |
+| `object`, `json` | object, `json` is any structured value | |
+| `timestamp_ms`, `timestamp_s` | whole number since the epoch, in ms or seconds | `string` |
+| `datetime` | `Date` | `string` |
+
+They're in [typing.ts](./src/typing.ts). `addSchema` throws if a field's type isn't one of them, so
+add your own before the schemas that use it:
+
+```ts
+import {types, validator} from '@bmoor/schema';
+
+types.addType('color', {
+	alias: {
+		json: 'number',
+		typescript: 'number',
+		python: 'int',
+		external: 'string', // optional, what it is on the outside
+	},
+	validations: ['number', 'color'], // optional, run in this order
+});
+
+validator.addValidation('color', async (value) => {
+	if (value >= 0 && value <= 0xffffff) {
+		return null;
+	} else {
+		return 'is not a color';
+	}
+});
+```
+
+The outside gets json, so `external` has to be `string`, `number`, `int`, `float`, `boolean`,
+`object` or `json`. Anything else throws `BM_SCHEMA_TYPE_EXTERNAL`. This package only keeps it,
+[modeling](../bmoor-modeling/README.md#types) does the converting.
+
+A list is `isMany: true` on the
 item's type (or a path ending in `[]`), there's no array type. For a list of objects, put
 the `[]` in the path of each field (`items[].name`): every item is checked on its own, and
 errors name it (`items[1].name`).

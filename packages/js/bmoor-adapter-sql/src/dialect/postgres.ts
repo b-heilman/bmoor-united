@@ -9,6 +9,7 @@ export const postgres: SqlDialect = {
 		// numbers, so what's in there never depends on a driver or a time zone
 		timestamp_ms: 'BIGINT',
 		timestamp_s: 'BIGINT',
+		datetime: 'TIMESTAMPTZ',
 		boolean: 'BOOLEAN',
 		json: 'JSONB',
 		object: 'JSONB',

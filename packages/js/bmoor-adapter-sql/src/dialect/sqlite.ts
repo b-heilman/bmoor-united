@@ -8,6 +8,8 @@ export const sqlite: SqlDialect = {
 		int: 'INTEGER',
 		timestamp_ms: 'INTEGER',
 		timestamp_s: 'INTEGER',
+		// there's no type for it, but iso text still sorts right
+		datetime: 'TEXT',
 		boolean: 'INTEGER',
 		json: 'TEXT',
 		object: 'TEXT',

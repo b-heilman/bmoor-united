@@ -22,7 +22,7 @@ import {
 	ModelFieldJSON,
 } from './model/field.interface.ts';
 import {ModelField} from './model/field.ts';
-import {convertPath, isTimestamp} from './timestamp.ts';
+import {convertPath} from './query/convert.ts';
 
 function runHooks(obj, model: Model, action: string) {
 	if ('hooks' in model.settings) {
@@ -85,6 +85,68 @@ function findConverter(
 	return fn;
 }
 
+type OutsideField = {
+	path: string;
+	to: ConvertFn;
+	from: ConvertFn;
+};
+
+// a type's own external is for one value, so its converters never see a list or a null
+function convertEach(
+	field: ModelFieldInterface,
+	fn: ConvertFn,
+): ConvertFn {
+	// tags[] and isMany are the same list
+	const isMany = field.getInfo().isMany && !field.getPath().endsWith('[]');
+
+	function convert(value: unknown): unknown {
+		if (value === undefined || value === null) {
+			return value;
+		} else {
+			return fn(value);
+		}
+	}
+
+	return function (value) {
+		if (isMany && Array.isArray(value)) {
+			return value.map(convert);
+		} else {
+			return convert(value);
+		}
+	};
+}
+
+// the fields that change on the outside because of their type, it doesn't take an
+// external structure for that
+function getOutsideFields(
+	model: Model,
+): Map<FieldReference, OutsideField> {
+	const typing = model.ctx.getTyping();
+	const rtn = new Map<FieldReference, OutsideField>();
+
+	for (const field of model.getFields()) {
+		const type = field.getType();
+		const external = field.getExternalType();
+		const info = typing.getType(type);
+
+		if (info && external !== type && info.alias.external === external) {
+			rtn.set(field.getReference(), {
+				path: field.getPath(),
+				to: convertEach(
+					field,
+					findConverter(model, field, type, external),
+				),
+				from: convertEach(
+					field,
+					findConverter(model, field, external, type),
+				),
+			});
+		}
+	}
+
+	return rtn;
+}
+
 function countLists(path: string): number {
 	return path.split('[]').length - 1;
 }
@@ -129,16 +191,16 @@ function reduceMapings(
 		const fieldInfo = field.getInfo();
 		const base = fieldInfo.type;
 
-		let other = fieldInfo[target];
-		if (target === 'external') {
-			// some types are always something else on the outside
-			other = field.getExternalType();
-		}
+		const other = fieldInfo[target];
+		const outside = model.outside.get(ref);
 
 		let fromHook = null;
 		let toHook = null;
 
-		if (other !== undefined && base !== other) {
+		if (target === 'external' && outside) {
+			fromHook = outside.from;
+			toHook = outside.to;
+		} else if (other !== undefined && base !== other) {
 			fromHook = findConverter(model, field, other, base);
 			toHook = findConverter(model, field, base, other);
 		}
@@ -161,8 +223,7 @@ function reduceMapings(
 		const ref = field.getReference();
 		const {type, [target]: other} = field.getInfo();
 		// these get converted without a structure too
-		const isOutside =
-			target === 'external' && isTimestamp(type) && other === 'string';
+		const isOutside = target === 'external' && model.outside.has(ref);
 
 		if (
 			other !== undefined &&
@@ -188,33 +249,6 @@ function reduceMapings(
 	};
 }
 
-type OutsideField = {
-	path: string;
-	to: ConvertFn;
-	from: ConvertFn;
-};
-
-// without an external structure the paths stay the same, but these still change their type
-function getOutsideFields(model: Model): OutsideField[] {
-	return model
-		.getFields()
-		.filter(
-			(field) =>
-				isTimestamp(field.getType()) &&
-				field.getExternalType() !== field.getType(),
-		)
-		.map((field) => {
-			const type = field.getType();
-			const external = field.getExternalType();
-
-			return {
-				path: field.getPath(),
-				to: findConverter(model, field, type, external),
-				from: findConverter(model, field, external, type),
-			};
-		});
-}
-
 /***
  * A Model is all about the data's structure.  Actions to be performed against the model will
  * be in the service.
@@ -233,7 +267,7 @@ export class Model<
 	storagePaths: Record<string, string>;
 	settings: ModelJSON;
 
-	outside: OutsideField[];
+	outside: Map<FieldReference, OutsideField>;
 	deflator: {
 		from: Mapping;
 		to: Mapping;
@@ -248,14 +282,18 @@ export class Model<
 
 		this.ctx = ctx;
 
+		for (const field of this.getFields()) {
+			field.setTyping(ctx.getTyping());
+		}
+
+		this.outside = getOutsideFields(this);
+
 		// always reduced, so the types get checked even when there's nothing to map
 		const inflator = reduceMapings(this, this.externalPaths, 'external');
 		if (Object.keys(this.externalPaths).length) {
 			this.inflator = inflator;
-			this.outside = [];
 		} else {
 			this.inflator = null;
-			this.outside = getOutsideFields(this);
 		}
 
 		const deflator = reduceMapings(this, this.storagePaths, 'storage');
@@ -359,7 +397,7 @@ export class Model<
 			return this.inflator.to.transform(obj);
 		} else {
 			return <unknown>(
-				this.outside.reduce(
+				Array.from(this.outside.values()).reduce(
 					(agg, {path, to}) => convertPath(agg, path, to),
 					obj,
 				)
@@ -373,11 +411,22 @@ export class Model<
 		} else {
 			// TODO: How to check it StructureT actually == DynamicObject?
 			return <unknown>(
-				this.outside.reduce(
+				Array.from(this.outside.values()).reduce(
 					(agg, {path, from}) => convertPath(agg, path, from),
 					obj,
 				)
 			);
+		}
+	}
+
+	// one value of a field, for when it doesn't have a place in the external structure
+	readExternal(field: ModelFieldInterface, value: unknown): unknown {
+		const outside = this.outside.get(field.getReference());
+
+		if (outside) {
+			return outside.from(value);
+		} else {
+			return value;
 		}
 	}
 

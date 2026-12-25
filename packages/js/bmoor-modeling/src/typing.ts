@@ -12,12 +12,15 @@ export const types = oldTypes.extend<ModelingTypingAlias>({
 	int: {
 		graphql: 'Int',
 	},
-	// only for the ones that stay a number on the outside, an Int is too small for ms
+	// only for fields that keep them on the outside, an Int is too small for ms
 	timestamp_ms: {
 		graphql: 'Float',
 	},
 	timestamp_s: {
 		graphql: 'Float',
+	},
+	datetime: {
+		graphql: 'String',
 	},
 	float: {
 		graphql: 'Float',

@@ -210,6 +210,15 @@ export function prepareChanges(
 	return rtn;
 }
 
+// not every driver takes a date, and some would use the server's time zone
+function toParam(value: unknown): unknown {
+	if (value instanceof Date) {
+		return value.toISOString();
+	} else {
+		return value;
+	}
+}
+
 // collects the params while the sql is put together
 class SqlWriter {
 	settings: SqlSettings;
@@ -249,7 +258,7 @@ class SqlWriter {
 		} else if (typeof fitted === 'boolean') {
 			return this.addParam(dialect.toBoolean(fitted));
 		} else {
-			return this.addParam(fitted);
+			return this.addParam(toParam(fitted));
 		}
 	}
 
@@ -284,7 +293,8 @@ class SqlWriter {
 		} else if (
 			isList(field) &&
 			value !== null &&
-			typeof value === 'object'
+			typeof value === 'object' &&
+			!(value instanceof Date)
 		) {
 			// items are compared one by one, none of them are a list
 			return '1 = 0';
@@ -294,7 +304,7 @@ class SqlWriter {
 				return `(${column} IS NULL OR ${dialect.anyItem(column, comparison, null)})`;
 			} else {
 				const param = this.addParam(
-					dialect.toItem(fitValue(field, value)),
+					dialect.toItem(toParam(fitValue(field, value))),
 				);
 
 				return dialect.anyItem(column, comparison, param);

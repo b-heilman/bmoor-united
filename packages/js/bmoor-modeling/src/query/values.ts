@@ -34,12 +34,12 @@ function toNumber(field: RequestField, value: unknown): number {
 	if (typeof value === 'number' || typeof value === 'bigint') {
 		rtn = Number(value);
 	} else if (value instanceof Date) {
-		rtn = fromMs(field.type, value.getTime());
+		rtn = <number>fromMs(field.type, value.getTime());
 	} else if (typeof value === 'string' && value.trim() !== '') {
 		rtn = Number(value);
 
 		if (Number.isNaN(rtn)) {
-			rtn = fromMs(field.type, readDate(value.trim()));
+			rtn = <number>fromMs(field.type, readDate(value.trim()));
 		}
 	}
 
@@ -54,6 +54,24 @@ function toNumber(field: RequestField, value: unknown): number {
 	}
 
 	return rtn;
+}
+
+function toDate(field: RequestField, value: unknown): Date {
+	let rtn = new Date(NaN);
+
+	if (value instanceof Date) {
+		rtn = value;
+	} else if (typeof value === 'number' || typeof value === 'bigint') {
+		rtn = new Date(Number(value));
+	} else if (typeof value === 'string') {
+		rtn = new Date(readDate(value.trim()));
+	}
+
+	if (Number.isNaN(rtn.getTime())) {
+		throw failType(field, value);
+	} else {
+		return rtn;
+	}
 }
 
 function toBoolean(field: RequestField, value: unknown): boolean {
@@ -90,6 +108,8 @@ export function fitValue(field: RequestField, value: unknown): unknown {
 		return null;
 	} else if (field.type === 'boolean') {
 		return toBoolean(field, value);
+	} else if (field.type === 'datetime') {
+		return toDate(field, value);
 	} else if (
 		['number', 'float', 'int'].includes(field.type) ||
 		isTimestamp(field.type)

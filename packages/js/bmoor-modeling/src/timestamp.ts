@@ -1,39 +1,48 @@
 import {create} from '@bmoor/error';
-import {pathToKeys, stripList} from '@bmoor/path';
 import type {FieldType} from '@bmoor/schema';
 
-// a number in the model and in storage, a string on the outside.  The type says what
-// the number counts
+// all of these are a moment in time, the type says how it's kept: a number since the epoch
+// or a date
 
 export function isTimestamp(type: FieldType): boolean {
 	return type === 'timestamp_ms' || type === 'timestamp_s';
 }
 
-export function fromMs(type: FieldType, ms: number): number {
+export function fromMs(type: FieldType, ms: number): number | Date {
 	if (type === 'timestamp_s') {
 		return Math.floor(ms / 1000);
+	} else if (type === 'datetime') {
+		return new Date(ms);
 	} else {
 		return ms;
 	}
 }
 
-export function toMs(type: FieldType, value: number): number {
-	if (type === 'timestamp_s') {
-		return value * 1000;
+export function toMs(type: FieldType, value: unknown): number {
+	if (value instanceof Date) {
+		return value.getTime();
+	} else if (type === 'timestamp_s') {
+		return Number(value) * 1000;
 	} else {
-		return value;
+		return Number(value);
 	}
 }
 
-// somebody wrote a date by hand, without a time zone it's utc
+// written by hand or by a database, without a time zone it's utc
 export function readDate(text: string): number {
 	const [, day, time, zone] =
-		/^(\d{4}-\d{2}-\d{2})(?:[T ](\d{2}:\d{2}[\d:.]*)(Z|[+-]\d{2}:?\d{2})?)?$/.exec(
+		/^(\d{4}-\d{2}-\d{2})(?:[T ](\d{2}:\d{2}[\d:.]*)(Z|[+-]\d{2}(?::?\d{2})?)?)?$/.exec(
 			text,
 		) || [];
 
 	if (time) {
-		return Date.parse(day + 'T' + time + (zone || 'Z'));
+		let offset = zone || 'Z';
+		// postgres leaves off the minutes: +00
+		if (/^[+-]\d{2}$/.test(offset)) {
+			offset += ':00';
+		}
+
+		return Date.parse(day + 'T' + time + offset);
 	} else if (day) {
 		return Date.parse(day);
 	} else {
@@ -59,7 +68,7 @@ export function timestampToText(type: FieldType, value: unknown): unknown {
 	} else if (Array.isArray(value)) {
 		return value.map((item) => timestampToText(type, item));
 	} else {
-		const date = new Date(toMs(type, Number(value)));
+		const date = new Date(toMs(type, value));
 
 		if (Number.isNaN(date.getTime())) {
 			throw failDate(type, value);
@@ -89,7 +98,7 @@ export function textToTimestamp(type: FieldType, value: unknown): unknown {
 }
 
 // what a hook should write for right now
-export function getNow(type: FieldType): number | string {
+export function getNow(type: FieldType): number | string | Date {
 	const ms = Date.now();
 
 	if (type === 'string') {
@@ -97,33 +106,4 @@ export function getNow(type: FieldType): number | string {
 	} else {
 		return fromMs(type, ms);
 	}
-}
-
-// a copy with one path converted, everything around it stays as it was
-export function convertPath<T>(
-	root: T,
-	path: string,
-	fn: (value: unknown) => unknown,
-): T {
-	function convert(value: unknown, keys: string[]): unknown {
-		if (!keys.length) {
-			return fn(value);
-		} else if (Array.isArray(value)) {
-			return value.map((item) => convert(item, keys));
-		} else if (typeof value === 'object' && value !== null) {
-			const name = stripList(keys[0]);
-
-			if (name in value) {
-				return Object.assign({}, value, {
-					[name]: convert(value[name], keys.slice(1)),
-				});
-			} else {
-				return value;
-			}
-		} else {
-			return value;
-		}
-	}
-
-	return <T>convert(root, pathToKeys(path));
 }

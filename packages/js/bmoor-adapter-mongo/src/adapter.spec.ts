@@ -183,6 +183,13 @@ for (const database of databases) {
 				createdAt: {
 					type: 'int',
 				},
+				madeAt: {
+					type: 'datetime',
+				},
+				dates: {
+					type: 'datetime',
+					isMany: true,
+				},
 				isLive: {
 					type: 'boolean',
 				},
@@ -215,6 +222,14 @@ for (const database of databases) {
 					ref: 'createdAt',
 				},
 				{
+					path: 'madeAt',
+					ref: 'madeAt',
+				},
+				{
+					path: 'dates',
+					ref: 'dates',
+				},
+				{
 					path: 'isLive',
 					ref: 'isLive',
 				},
@@ -240,6 +255,8 @@ for (const database of databases) {
 					views: 1.5,
 				},
 				createdAt: 1797650677342,
+				madeAt: new Date(1797650677342),
+				dates: [new Date(0), new Date(1797650677342)],
 				isLive: true,
 				scores: [1, 20],
 				tags: [
@@ -260,6 +277,7 @@ for (const database of databases) {
 					title: 'two',
 					views: 10,
 				},
+				madeAt: new Date(0),
 				isLive: false,
 				scores: [],
 				tags: [
@@ -506,6 +524,11 @@ for (const database of databases) {
 					['info.views', 'lt', null],
 					['info.views', 'in', [10, null]],
 					['createdAt', 'eq', 1797650677342],
+					['madeAt', 'eq', new Date(1797650677342)],
+					['madeAt', 'lt', new Date(1000)],
+					['madeAt', 'in', [new Date(0), null]],
+					['dates', 'eq', new Date(0)],
+					['dates', 'gt', new Date(1000)],
 					['isLive', 'eq', true],
 					['isLive', 'eq', false],
 					['id', 'in', ['a', 'c', 'z']],

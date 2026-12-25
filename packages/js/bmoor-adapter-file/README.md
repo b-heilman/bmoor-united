@@ -48,12 +48,14 @@ and before it's written. A value that can't be, like `abc` for a number, throws
 | `string` | anything, `007` stays `007` |
 | `number`, `float` | numbers, text with a number, dates |
 | `int`, `timestamp_ms`, `timestamp_s` | the same, but only whole numbers that keep all their digits |
+| `datetime` | dates, text with a date, numbers in ms |
 | `boolean` | `true`, `false`, `1`, `0`, in any case |
 | `json`, `object` | left alone |
 
-Dates are timestamps at rest: ms with the type `timestamp_ms`, seconds with `timestamp_s`. A
+`timestamp_ms` and `timestamp_s` are numbers at rest. A `datetime` is a timestamp column in parquet,
+and iso text in json and csv. A
 date written for humans (`2024-01-02`, or with a time, utc unless it says otherwise) or a
-parquet date is read into one, and the next write saves the number.
+parquet date is read into any of them, and the next write saves it the model's way.
 
 Types you added yourself are left alone, so give those a `storage` type from the table.
 

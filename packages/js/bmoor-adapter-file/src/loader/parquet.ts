@@ -32,6 +32,10 @@ const types: Record<string, Partial<SchemaElement>> = {
 	timestamp_s: {
 		type: 'INT64',
 	},
+	datetime: {
+		type: 'INT64',
+		converted_type: 'TIMESTAMP_MILLIS',
+	},
 	number: {
 		type: 'DOUBLE',
 	},
@@ -149,6 +153,12 @@ function toStored(
 		}
 
 		return rtn;
+	} else if (value instanceof Date && !isTime(tree.element)) {
+		if (tree.element.type === 'INT64') {
+			return BigInt(value.getTime());
+		} else {
+			return value.toISOString();
+		}
 	} else if (typeof value === 'number' && isTime(tree.element)) {
 		if (seconds.has(path)) {
 			return new Date(value * 1000);

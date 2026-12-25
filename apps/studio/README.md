@@ -20,8 +20,20 @@ packages. Changes to the server need a restart.
 | --- | --- |
 | `--data <folder>` | where everything is saved, `apps/studio/data` by default |
 | `--port <number>` | 4600 by default |
+| `--open` | opens the page in your browser once it's running |
 
 Pass them after `--`: `npm start -w @bmoor/studio -- --data ~/my-models`.
+
+To work on models of your own without touching the example, use the script. It builds,
+starts with a folder in `temp/`, which git ignores, and opens your browser (`--no-open`
+if you don't want that):
+
+```
+./ci/start_studio.sh                       temp/studio, empty the first time
+./ci/start_studio.sh football              temp/football
+./ci/start_studio.sh ~/my-models           anything with a / is a path
+./ci/start_studio.sh football --dev        the options still work, after the folder
+```
 
 ## Pages
 

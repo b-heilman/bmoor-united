@@ -137,7 +137,7 @@ export class Validator implements ValidatorInterface {
 				}
 			}
 
-			const toTest = type.info.validations;
+			const toTest = type.validations || [];
 			const c = toTest.length;
 			for (let j = 0, co = testing.length; j < co && rtn === null; j++) {
 				const value = testing[j];
@@ -310,4 +310,8 @@ export const validator = new Validator({
 	int: async (input) =>
 		Number.isInteger(input) ? null : 'is not integer',
 	float: async (input) => (!Number.isInteger(input) ? null : 'is integer'),
+	datetime: async (input) =>
+		input instanceof Date && !Number.isNaN(input.getTime())
+			? null
+			: 'is not a date',
 });

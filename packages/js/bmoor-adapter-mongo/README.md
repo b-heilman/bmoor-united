@@ -82,7 +82,8 @@ Leave the id out on create, and it comes back with the one that was made.
 
 ## How it behaves
 
-- Values are forced to the field's type, in documents and in filters.
+- Values are forced to the field's type, in documents and in filters. A `datetime` is a mongo
+  date.
 - Lists match if any item does. Null matches a missing value too.
 - An update replaces a whole list. Anything in its items that the model doesn't know is lost,
   the rest of the document is left alone.

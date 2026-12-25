@@ -341,7 +341,7 @@ describe('@bmoor/studio :: server', function () {
 	});
 
 	describe('timestamps', function () {
-		it('should be strings in the studio and numbers in the file', async function () {
+		it('should be strings in the studio and their own type in the file', async function () {
 			await studio.saveModel('visit', {
 				reference: 'visit',
 				info: {
@@ -356,10 +356,15 @@ describe('@bmoor/studio :: server', function () {
 					seen: {
 						type: 'timestamp_ms',
 					},
+					day: {
+						type: 'datetime',
+						primary: true,
+					},
 				},
 				structure: {
 					id: 'id',
 					at: 'at',
+					day: 'day',
 					info: {
 						seen: 'seen',
 					},
@@ -369,6 +374,7 @@ describe('@bmoor/studio :: server', function () {
 			const ref = {
 				id: 'a',
 				at: '2024-01-02T00:00:00.000Z',
+				day: '2024-01-04T00:00:00.000Z',
 			};
 			await studio.createRecord('visit', ref);
 			await studio.replaceRecord(
@@ -394,6 +400,7 @@ describe('@bmoor/studio :: server', function () {
 				{
 					id: 'a',
 					at: '2024-01-02T00:00:00.000Z',
+					day: '2024-01-04T00:00:00.000Z',
 					info: {
 						seen: '2024-01-03T00:00:00.000Z',
 					},
@@ -403,6 +410,7 @@ describe('@bmoor/studio :: server', function () {
 				{
 					id: 'a',
 					at: 1704153600,
+					day: '2024-01-04T00:00:00.000Z',
 					info: {
 						seen: 1704240000000,
 					},
