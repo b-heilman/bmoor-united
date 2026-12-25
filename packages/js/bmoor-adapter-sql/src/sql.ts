@@ -1,6 +1,13 @@
 import {create} from '@bmoor/error';
-import {fitValue, isList, isStructured, readOffset} from '@bmoor/modeling';
+import {
+	fitValue,
+	getStorageModel,
+	isList,
+	isStructured,
+	readOffset,
+} from '@bmoor/modeling';
 import type {
+	ModelInterface,
 	RequestCreate,
 	RequestDelete,
 	RequestField,
@@ -13,6 +20,7 @@ import type {
 	RequestWhereExpression,
 } from '@bmoor/modeling';
 
+import type {SqlColumn} from './dialect.interface.ts';
 import type {SqlPrepared, SqlSettings} from './sql.interface.ts';
 
 interface SqlLink {
@@ -38,14 +46,168 @@ function quoteColumn(series: string, path: string): string {
 	return quote(series) + '.' + quote(path);
 }
 
-function quoteTable(settings: SqlSettings, name: string): string {
+function getTable(settings: SqlSettings, name: string): string[] {
 	const tables = settings.tables || {};
 
 	if (tables[name]) {
-		return tables[name].split('.').map(quote).join('.');
+		return tables[name].split('.');
 	} else {
-		return quote(name);
+		return [name];
 	}
+}
+
+function quoteTable(settings: SqlSettings, name: string): string {
+	return getTable(settings, name).map(quote).join('.');
+}
+
+function getColumnType(
+	settings: SqlSettings,
+	name: string,
+	field: RequestField,
+): string {
+	const types = Object.assign({}, settings.dialect.types, settings.types);
+
+	let rtn = types[field.type];
+	if (isList(field)) {
+		rtn = types.json;
+	}
+
+	if (rtn) {
+		return rtn;
+	} else {
+		throw create('no column type for field type', {
+			code: 'BM_ADAPTER_SQL_TYPE',
+			context: {
+				model: name,
+				path: field.path,
+				type: field.type,
+			},
+		});
+	}
+}
+
+function getPrimaryPaths(model: ModelInterface): string[] {
+	return model.getPrimaryFields().map((field) => field.getStoragePath());
+}
+
+// only the primary key is NOT NULL.  The model checks what's required, and a column would
+// still want a value after its field is gone
+export function prepareTable(
+	settings: SqlSettings,
+	model: ModelInterface,
+): SqlPrepared {
+	const {name, fields} = getStorageModel(model);
+	const primary = getPrimaryPaths(model);
+	const lines = fields.map((field) => {
+		let rtn = `${quote(field.path)} ${getColumnType(settings, name, field)}`;
+
+		// sqlite would take a null in a primary key
+		if (primary.includes(field.path)) {
+			rtn += ' NOT NULL';
+		}
+
+		return rtn;
+	});
+
+	lines.push(`PRIMARY KEY (${primary.map(quote).join(', ')})`);
+
+	return {
+		sql:
+			`CREATE TABLE IF NOT EXISTS ${quoteTable(settings, name)}` +
+			` (${lines.join(', ')})`,
+		params: [],
+	};
+}
+
+export function prepareColumns(
+	settings: SqlSettings,
+	model: ModelInterface,
+): SqlPrepared {
+	const [table, schema] = getTable(settings, model.getReference())
+		.slice(0)
+		.reverse();
+
+	return settings.dialect.columns(table, schema);
+}
+
+// did I make this column for another type?  Types I'd never use are somebody's own choice,
+// so those are fine
+function isOtherType(
+	settings: SqlSettings,
+	field: RequestField,
+	expected: string,
+	found: string,
+): boolean {
+	const type = found.toLowerCase();
+	const known = Object.values(settings.dialect.types)
+		.concat(Object.values(settings.types || {}))
+		.map((value) => value.toLowerCase());
+	// what the dialect has for it is fine too, that's from before it was replaced
+	const own = [
+		expected,
+		settings.dialect.types[isList(field) ? 'json' : field.type] ||
+			expected,
+	].map((value) => value.toLowerCase());
+
+	return known.includes(type) && !own.includes(type);
+}
+
+// what it takes to get an existing table to fit the model.  It only ever adds, and throws
+// on what could lose data
+export function prepareChanges(
+	settings: SqlSettings,
+	model: ModelInterface,
+	columns: SqlColumn[],
+): SqlPrepared[] {
+	const {name, fields} = getStorageModel(model);
+	const existing = new Map(columns.map((column) => [column.name, column]));
+	const primary = getPrimaryPaths(model);
+	const found = columns
+		.filter((column) => column.isPrimary)
+		.map((column) => column.name);
+	const rtn: SqlPrepared[] = [];
+
+	// a table made by hand might not have a primary key, but it needs the columns
+	if (
+		primary.some((path) => !existing.has(path)) ||
+		(found.length &&
+			found.slice(0).sort().join() !== primary.slice(0).sort().join())
+	) {
+		throw create('primary key of table is different', {
+			code: 'BM_ADAPTER_SQL_PRIMARY_CHANGED',
+			context: {
+				model: name,
+				expected: primary,
+				found,
+			},
+		});
+	}
+
+	for (const field of fields) {
+		const type = getColumnType(settings, name, field);
+		const column = existing.get(field.path);
+
+		if (!column) {
+			rtn.push({
+				sql:
+					`ALTER TABLE ${quoteTable(settings, name)}` +
+					` ADD COLUMN ${quote(field.path)} ${type}`,
+				params: [],
+			});
+		} else if (isOtherType(settings, field, type, column.type)) {
+			throw create('type of column is different', {
+				code: 'BM_ADAPTER_SQL_TYPE_CHANGED',
+				context: {
+					model: name,
+					path: field.path,
+					expected: type,
+					found: column.type,
+				},
+			});
+		}
+	}
+
+	return rtn;
 }
 
 // collects the params while the sql is put together

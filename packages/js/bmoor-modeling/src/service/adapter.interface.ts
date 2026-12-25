@@ -1,7 +1,10 @@
 import {ContextSecurityInterface} from '@bmoor/context';
 import {DynamicObject} from '@bmoor/object';
 
-import type {ModelInternalGenerics} from '../model.interface.ts';
+import type {
+	ModelInterface,
+	ModelInternalGenerics,
+} from '../model.interface.ts';
 import type {
 	RequestCreate,
 	RequestDelete,
@@ -22,6 +25,9 @@ export interface ServiceAdapterGenerics extends ModelInternalGenerics {
 export interface ServiceAdapterInterface<
 	AdapterT extends ServiceAdapterGenerics = ServiceAdapterGenerics,
 > {
+	// makes the storage for a model, or updates it if it's already there.  Has to be safe to
+	// run again, and nothing calls this for you
+	install?(model: ModelInterface): Promise<void>;
 	create(
 		ctx: ContextSecurityInterface,
 		request: RequestCreate,

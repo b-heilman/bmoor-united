@@ -127,4 +127,22 @@ describe('@bmoor/adapter-s3', function () {
 			new TextDecoder().decode(files.get('data/post.csv').body),
 		).to.equal('id,views\n1,6\n2,10\n');
 	});
+
+	it('should install a file once', async function () {
+		await service.settings.adapter.install(model);
+		await service.create(ctx, [
+			{
+				id: '1',
+			},
+		]);
+		await service.settings.adapter.install(model);
+
+		const res = await service.select(ctx, {});
+
+		expect(res).to.deep.equal([
+			{
+				id: '1',
+			},
+		]);
+	});
 });

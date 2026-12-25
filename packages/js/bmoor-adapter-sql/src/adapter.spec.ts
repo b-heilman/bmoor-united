@@ -4,6 +4,7 @@ import {DatabaseSync} from 'node:sqlite';
 
 import {MemoryAdapter} from '@bmoor/adapter-memory';
 import {Context} from '@bmoor/context';
+import type {ContextualError} from '@bmoor/error';
 import {
 	Model,
 	ModelContext,
@@ -13,25 +14,23 @@ import {
 	hooks,
 } from '@bmoor/modeling';
 import type {
+	ModelSettings,
 	ServiceSelectCondition,
 	ServiceSelectExpression,
 } from '@bmoor/modeling';
 
 import type {SqlQueryFn} from './adapter.interface.ts';
 import {SqlAdapter} from './adapter.ts';
+import type {SqlColumn} from './dialect.interface.ts';
 import {postgres} from './dialect/postgres.ts';
 import {sqlite} from './dialect/sqlite.ts';
+import {prepareColumns, prepareTable} from './sql.ts';
 
 const databases = [
 	{
 		name: 'sqlite',
+		schema: 'main',
 		dialect: sqlite,
-		types: {
-			int: 'INTEGER',
-			number: 'REAL',
-			boolean: 'INTEGER',
-			json: 'TEXT',
-		},
 		async open(): Promise<SqlQueryFn> {
 			const db = new DatabaseSync(':memory:');
 
@@ -42,13 +41,8 @@ const databases = [
 	},
 	{
 		name: 'postgres',
+		schema: 'public',
 		dialect: postgres,
-		types: {
-			int: 'BIGINT',
-			number: 'DOUBLE PRECISION',
-			boolean: 'BOOLEAN',
-			json: 'JSONB',
-		},
 		async open(): Promise<SqlQueryFn> {
 			const db = await PGlite.create();
 
@@ -189,23 +183,7 @@ for (const database of databases) {
 		});
 
 		beforeEach(async function () {
-			const types = database.types;
-
 			await query('DROP TABLE IF EXISTS "posts"', []);
-			await query(
-				`CREATE TABLE "posts" (
-					"id" TEXT PRIMARY KEY,
-					"info.title" TEXT,
-					"info.views" ${types.number},
-					"createdAt" ${types.int},
-					"isLive" ${types.boolean},
-					"scores" ${types.json},
-					"tags[].name" ${types.json},
-					"extra" ${types.json}
-				)`,
-				[],
-			);
-
 			service = new Service(model, {
 				adapter: new SqlAdapter({
 					dialect: database.dialect,
@@ -219,8 +197,340 @@ for (const database of databases) {
 				adapter: new MemoryAdapter(),
 			});
 
+			await service.settings.adapter.install(model);
 			await service.create(ctx, structuredClone(rows));
 			await memory.create(ctx, structuredClone(rows));
+		});
+
+		describe('::install', function () {
+			it('should keep the rows of an existing table', async function () {
+				await service.settings.adapter.install(model);
+
+				const res = await service.select(ctx, {});
+
+				expect(res.length).to.equal(3);
+			});
+
+			it('should only require the primary fields', async function () {
+				const strict = new Model(new ModelContext(hooks, converter), {
+					reference: 'strict "one"',
+					info: {
+						left: {
+							type: 'string',
+							primary: true,
+						},
+						right: {
+							type: 'int',
+							primary: true,
+						},
+						name: {
+							type: 'string',
+						},
+						label: {
+							type: 'string',
+						},
+					},
+					structure: [
+						{
+							path: 'left',
+							ref: 'left',
+						},
+						{
+							path: 'right',
+							ref: 'right',
+						},
+						{
+							path: 'info.name',
+							ref: 'name',
+						},
+						{
+							path: 'items[].label',
+							ref: 'label',
+						},
+					],
+				});
+				const adapter = new SqlAdapter({
+					dialect: database.dialect,
+					query,
+				});
+				const strictService = new Service(strict, {
+					adapter,
+				});
+
+				await query('DROP TABLE IF EXISTS "strict ""one"""', []);
+				await adapter.install(strict);
+
+				const res = [];
+				for (const datum of [
+					{
+						left: 'a',
+						right: 1,
+						info: {
+							name: 'x',
+						},
+					},
+					{
+						left: 'a',
+						right: 2,
+						info: {
+							name: 'x',
+						},
+					},
+					// the same key again
+					{
+						left: 'a',
+						right: 1,
+						info: {
+							name: 'x',
+						},
+					},
+					// half of a key
+					{
+						right: 3,
+						info: {
+							name: 'x',
+						},
+					},
+					// just the key
+					{
+						left: 'b',
+						right: 1,
+					},
+				]) {
+					try {
+						await strictService.create(ctx, [datum]);
+						res.push(true);
+						// eslint-disable-next-line
+					} catch (ex) {
+						res.push(false);
+					}
+				}
+
+				expect(res).to.deep.equal([true, true, false, false, true]);
+			});
+
+			describe('with a changed model', function () {
+				function makeModel(info: object) {
+					const structure = {};
+
+					for (const ref of Object.keys(info)) {
+						structure[ref] = ref;
+					}
+
+					return new Model(new ModelContext(hooks, converter), {
+						reference: 'changing',
+						info: <ModelSettings['info']>info,
+						structure,
+					});
+				}
+
+				async function getColumns(): Promise<string[]> {
+					const {sql, params} = prepareColumns(
+						adapter.settings,
+						makeModel(before),
+					);
+
+					return (<SqlColumn[]>await query(sql, params)).map(
+						(column) => column.name,
+					);
+				}
+
+				const before = {
+					id: {
+						type: 'string',
+						primary: true,
+					},
+					views: {
+						type: 'int',
+					},
+				};
+
+				let adapter: SqlAdapter;
+
+				beforeEach(async function () {
+					adapter = new SqlAdapter({
+						dialect: database.dialect,
+						query,
+						tables: {
+							changing: database.schema + '.changing',
+						},
+					});
+
+					await query('DROP TABLE IF EXISTS "changing"', []);
+					await adapter.install(makeModel(before));
+					await new Service(makeModel(before), {
+						adapter,
+					}).create(ctx, [
+						{
+							id: 'a',
+							views: 5,
+						},
+					]);
+				});
+
+				it('should add new fields and keep removed ones', async function () {
+					const after = makeModel({
+						id: {
+							type: 'string',
+							primary: true,
+						},
+						title: {
+							type: 'string',
+						},
+						extra: {
+							type: 'json',
+						},
+					});
+					const changed = new Service(after, {
+						adapter,
+					});
+
+					await adapter.install(after);
+					await adapter.install(after);
+					await changed.create(ctx, [
+						{
+							id: 'b',
+							title: 'two',
+							extra: [1],
+						},
+					]);
+
+					const res = await changed.select(ctx, {});
+
+					expect(res).to.deep.equal([
+						{
+							id: 'a',
+						},
+						{
+							id: 'b',
+							title: 'two',
+							extra: [1],
+						},
+					]);
+					expect(await getColumns()).to.deep.equal([
+						'id',
+						'views',
+						'title',
+						'extra',
+					]);
+				});
+
+				it('should throw before it changes anything', async function () {
+					const res = [];
+
+					for (const info of [
+						{
+							id: before.id,
+							title: {
+								type: 'string',
+							},
+							views: {
+								type: 'string',
+							},
+						},
+						{
+							id: before.id,
+							title: {
+								type: 'string',
+							},
+							views: {
+								type: 'int',
+								primary: true,
+							},
+						},
+						{
+							key: before.id,
+							views: before.views,
+						},
+					]) {
+						try {
+							await adapter.install(makeModel(info));
+							res.push(null);
+						} catch (ex) {
+							res.push((<ContextualError>ex).contexts[0].code);
+						}
+					}
+
+					expect(res).to.deep.equal([
+						'BM_ADAPTER_SQL_TYPE_CHANGED',
+						'BM_ADAPTER_SQL_PRIMARY_CHANGED',
+						'BM_ADAPTER_SQL_PRIMARY_CHANGED',
+					]);
+					expect(await getColumns()).to.deep.equal(['id', 'views']);
+				});
+
+				it('should accept a table made by hand', async function () {
+					await query('DROP TABLE "changing"', []);
+					await query(
+						'CREATE TABLE "changing" ("id" VARCHAR(20), "views" SMALLINT)',
+						[],
+					);
+
+					await adapter.install(
+						makeModel(
+							Object.assign(
+								{
+									title: {
+										type: 'string',
+									},
+								},
+								before,
+							),
+						),
+					);
+
+					const res = await getColumns();
+
+					expect(res).to.deep.equal(['id', 'views', 'title']);
+				});
+			});
+
+			it('should need a column type for other types', async function () {
+				const other = new Model(new ModelContext(hooks, converter), {
+					reference: 'other',
+					info: {
+						id: {
+							type: 'uuid',
+							primary: true,
+						},
+					},
+					structure: {
+						id: 'id',
+					},
+				});
+
+				let failed = false;
+				try {
+					prepareTable(
+						{
+							dialect: database.dialect,
+						},
+						other,
+					);
+					// eslint-disable-next-line
+				} catch (ex) {
+					failed = true;
+				}
+
+				const res = prepareTable(
+					{
+						dialect: database.dialect,
+						tables: {
+							other: 'app.others',
+						},
+						types: {
+							uuid: 'UUID',
+						},
+					},
+					other,
+				).sql;
+
+				expect(failed).to.equal(true);
+				expect(res).to.equal(
+					'CREATE TABLE IF NOT EXISTS "app"."others" ' +
+						'("id" UUID NOT NULL, PRIMARY KEY ("id"))',
+				);
+			});
 		});
 
 		describe('::create', function () {

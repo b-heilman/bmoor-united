@@ -205,6 +205,188 @@ describe('@bmoor/adapter-file', function () {
 		});
 	}
 
+	describe('::install', function () {
+		it('should write a file without rows', async function () {
+			for (const extension of ['json', 'csv', 'parquet']) {
+				const adapter = new FileAdapter({
+					store,
+					extension,
+				});
+				const service = new Service(model, {
+					adapter,
+				});
+
+				await adapter.install(model);
+
+				const file = await store.read('post.' + extension);
+				const empty = await service.select(ctx, {});
+
+				await service.create(ctx, [
+					{
+						id: '1',
+						views: 5,
+					},
+				]);
+				// not over what's there now
+				await adapter.install(model);
+
+				const res = await service.select(ctx, {});
+
+				expect(file === null).to.equal(false);
+				expect(empty).to.deep.equal([]);
+				expect(res).to.deep.equal([
+					{
+						id: '1',
+						views: 5,
+					},
+				]);
+			}
+		});
+
+		it('should update a file to a changed model', async function () {
+			const changed = new Model(new ModelContext(hooks, converter), {
+				reference: 'post',
+				info: {
+					id: {
+						type: 'string',
+						primary: true,
+					},
+					views: {
+						type: 'string',
+					},
+					title: {
+						type: 'string',
+					},
+				},
+				structure: {
+					key: 'id',
+					'info.views': 'views',
+					title: 'title',
+				},
+			});
+
+			for (const extension of ['json', 'csv', 'parquet']) {
+				const adapter = new FileAdapter({
+					store,
+					extension,
+				});
+
+				await new Service(model, {
+					adapter,
+				}).create(ctx, [
+					{
+						id: '1',
+						views: 5,
+						tags: [
+							{
+								name: 'red',
+							},
+						],
+					},
+				]);
+				await adapter.install(changed);
+
+				const res = await new Service(changed, {
+					adapter,
+				}).select(ctx, {});
+				// what the new model doesn't have should still be there
+				const old = await new Service(model, {
+					adapter,
+				}).select(ctx, {});
+
+				expect(res).to.deep.equal([
+					{
+						key: '1',
+						info: {
+							views: '5',
+						},
+					},
+				]);
+				expect(old).to.deep.equal([
+					{
+						id: '1',
+						views: 5,
+						tags: [
+							{
+								name: 'red',
+							},
+						],
+					},
+				]);
+			}
+
+			const csv = await store.read('post.csv');
+
+			expect(new TextDecoder().decode(csv.content)).to.equal(
+				'key,info.views,labels[].text,title\n1,5,"[""red""]",\n',
+			);
+		});
+
+		it('should not write a file that already fits', async function () {
+			let writes = 0;
+
+			for (const extension of ['json', 'csv', 'parquet']) {
+				const adapter = new FileAdapter({
+					extension,
+					store: {
+						read(path) {
+							return store.read(path);
+						},
+						write(path, content, version) {
+							writes++;
+
+							return store.write(path, content, version);
+						},
+					},
+				});
+
+				await adapter.install(model);
+				await adapter.install(model);
+			}
+
+			const res = writes;
+
+			expect(res).to.equal(3);
+		});
+
+		it('should keep the file if a value does not fit', async function () {
+			const content = new TextEncoder().encode('key,info.views\n1,abc\n');
+
+			await store.write('post.csv', content, null);
+
+			let failed = false;
+			try {
+				await new FileAdapter({
+					store,
+					extension: 'csv',
+				}).install(model);
+				// eslint-disable-next-line
+			} catch (ex) {
+				failed = true;
+			}
+
+			const res = await store.read('post.csv');
+
+			expect(failed).to.equal(true);
+			expect(new TextDecoder().decode(res.content)).to.equal(
+				'key,info.views\n1,abc\n',
+			);
+		});
+
+		it('should write the columns of a csv', async function () {
+			await new FileAdapter({
+				store,
+				extension: 'csv',
+			}).install(model);
+
+			const res = await store.read('post.csv');
+
+			expect(new TextDecoder().decode(res.content)).to.equal(
+				'key,info.views,labels[].text\n',
+			);
+		});
+	});
+
 	describe('::read', function () {
 		it('should return nothing without a file', async function () {
 			const service = new Service(model, {

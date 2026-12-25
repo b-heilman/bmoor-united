@@ -31,6 +31,12 @@ const authors = new Service(authorModel, {adapter});
 await authors.create(callCtx, [{id: 'a-1', name: 'Bob'}]);
 ```
 
+`adapter.install(authorModel)` writes a file without rows, with the columns for csv and
+parquet. If there's a file already, it's saved again the way the model is now: new columns are
+added and values get their new type. Columns that aren't in the model anymore stay, in json
+too. If a value doesn't fit its new type it throws and the file stays as it was. You don't need
+`install` to run a service, any write does the same.
+
 ## Types
 
 Values are forced to the field's type (its `storage` type if it has one) when a file is read
@@ -61,7 +67,7 @@ A loader turns the content of a file into rows and back. These come with the pac
 - `parquet`: a typed column for each storage path. Lists and structured values are json
   columns, and a file that already has them nested keeps them nested.
 
-Columns the model doesn't have are kept, though parquet timestamps in them lose anything
+Columns the model doesn't have are kept in the file and never returned, though parquet timestamps in them lose anything
 smaller than a ms.
 
 ### Your own loader

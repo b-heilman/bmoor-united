@@ -34,9 +34,11 @@ await authors.select(callCtx, {sort: [{path: 'name', ascending: true}]});
 ## How it behaves
 
 - Rows are copied on the way in and out, so changing a result never changes what's stored.
+- What a row has besides the model's fields stays stored, but doesn't come back.
 - Filtering and sorting follow the row rules in the `@bmoor/modeling` README.
 - An update merges the delta into the row, but a list in the delta replaces the whole list.
 - Primary keys aren't checked: creating the same id twice stores two rows. It doesn't make
   ids either, use an `onCreate` hook for that.
 - Select actions without an `fn` go to the adapter, and this one throws on them.
+- `install` only adds an empty list for the model, you don't need it.
 - Nothing is saved, the rows are gone when the process ends.

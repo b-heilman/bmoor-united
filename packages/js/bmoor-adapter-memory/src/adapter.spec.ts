@@ -158,6 +158,24 @@ describe('@bmoor/adapter-memory', function () {
 		});
 	});
 
+	describe('::install', function () {
+		it('should keep the rows that are there', async function () {
+			const adapter = new MemoryAdapter({
+				[model.getReference()]: [
+					{
+						id: 'a',
+					},
+				],
+			});
+
+			await adapter.install(model);
+
+			const res = adapter.getRows(model.getReference());
+
+			expect(res.length).to.equal(1);
+		});
+	});
+
 	describe('::create', function () {
 		it('should store rows in the storage shape', async function () {
 			const res = await service.create(ctx, [
@@ -327,6 +345,49 @@ describe('@bmoor/adapter-memory', function () {
 	});
 
 	describe('::update', function () {
+		it('should keep what the model does not have to itself', async function () {
+			const adapter = new MemoryAdapter({
+				post: [
+					{
+						key: 'a',
+						old: 1,
+					},
+				],
+			});
+			const other = new Service(model, {
+				adapter,
+			});
+
+			const res = await other.update(ctx, [
+				{
+					ref: {
+						id: 'a',
+					},
+					delta: {
+						views: 6,
+					},
+				},
+			]);
+			const read = await other.select(ctx, {});
+
+			expect(res).to.deep.equal([
+				{
+					id: 'a',
+					views: 6,
+				},
+			]);
+			expect(read).to.deep.equal(res);
+			expect(adapter.getRows('post')).to.deep.equal([
+				{
+					key: 'a',
+					old: 1,
+					info: {
+						views: 6,
+					},
+				},
+			]);
+		});
+
 		it('should only change the fields in the delta', async function () {
 			const res = await service.update(ctx, [
 				{

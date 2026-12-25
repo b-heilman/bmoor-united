@@ -1,5 +1,5 @@
 import {create} from '@bmoor/error';
-import {Path, explode} from '@bmoor/path';
+import {Path, explode, pathToKeys, stripList} from '@bmoor/path';
 
 import type {RequestField} from '../request.interface.ts';
 
@@ -146,4 +146,83 @@ export function fitRow(row: object, fields: RequestField[]): object {
 	}
 
 	return row;
+}
+
+// a null is a value I want all of, otherwise it's the keys I want from an object
+type PickTree = Map<string, PickTree>;
+
+function buildPicks(fields: RequestField[]): PickTree {
+	const rtn: PickTree = new Map();
+
+	for (const field of fields) {
+		const keys = pathToKeys(field.path).map(stripList);
+		const last = keys.pop();
+
+		let tree = rtn;
+		for (const key of keys) {
+			// something above it is wanted as a whole already
+			if (tree && tree.get(key) !== null) {
+				let next = tree.get(key);
+
+				if (!next) {
+					next = new Map();
+					tree.set(key, next);
+				}
+
+				tree = next;
+			} else {
+				tree = null;
+			}
+		}
+
+		if (tree) {
+			tree.set(last, null);
+		}
+	}
+
+	return rtn;
+}
+
+function pickValue(value: unknown, tree: PickTree): unknown {
+	if (!tree || typeof value !== 'object' || value === null) {
+		return value;
+	} else if (Array.isArray(value)) {
+		return value.map((item) => pickValue(item, tree));
+	} else {
+		const rtn = {};
+
+		for (const [key, next] of tree) {
+			if (hasOwn(value, key)) {
+				rtn[key] = pickValue(value[key], next);
+			}
+		}
+
+		return rtn;
+	}
+}
+
+// copies of the rows with only the model's fields, nested or flat.  Storage can have more
+// than that, like what's left of a field that was removed.  A hand built request might not
+// say what it wants, then it's everything
+export function pickRows<T extends object>(
+	rows: T[],
+	fields?: RequestField[],
+): T[] {
+	if (fields && fields.length) {
+		const tree = buildPicks(fields);
+
+		return rows.map((row) => {
+			const rtn = pickValue(row, tree);
+
+			for (const {path} of fields) {
+				if (hasOwn(row, path)) {
+					rtn[path] = row[path];
+				}
+			}
+
+			return <T>rtn;
+		});
+	} else {
+		return rows.slice(0);
+	}
 }

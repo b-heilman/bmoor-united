@@ -1,7 +1,8 @@
 import type {ContextSecurityInterface} from '@bmoor/context';
 import {create} from '@bmoor/error';
-import {buildMatcher, selectRows} from '@bmoor/modeling';
+import {buildMatcher, pickRows, selectRows} from '@bmoor/modeling';
 import type {
+	ModelInterface,
 	RequestCreate,
 	RequestDelete,
 	RequestParameters,
@@ -50,6 +51,10 @@ export class MemoryAdapter<
 		}
 
 		return rows;
+	}
+
+	async install(model: ModelInterface): Promise<void> {
+		this.getRows(model.getReference());
 	}
 
 	async create(
@@ -102,7 +107,7 @@ export class MemoryAdapter<
 			explode(structuredClone(changes), row);
 		}
 
-		return structuredClone(matched);
+		return structuredClone(pickRows(matched, request.model.fields));
 	}
 
 	async delete(

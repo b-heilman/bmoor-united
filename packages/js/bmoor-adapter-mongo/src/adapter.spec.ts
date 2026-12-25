@@ -32,6 +32,7 @@ function copy(docs: MongoDocument[]): MongoDocument[] {
 // mingo runs mongo's query language on a list, bson makes it as strict as the real thing
 class FakeCollection implements MongoCollectionInterface {
 	docs: MongoDocument[] = [];
+	unique: string[] = null;
 
 	find(filter, options: Parameters<MongoCollectionInterface['find']>[1]) {
 		const cursor = find(this.docs, filter, options.projection);
@@ -55,7 +56,22 @@ class FakeCollection implements MongoCollectionInterface {
 		};
 	}
 
+	async createIndex(keys: Record<string, 1>) {
+		this.unique = Object.keys(keys);
+	}
+
 	async insertMany(docs) {
+		// good enough for one insert at a time, and keys that aren't nested
+		if (this.unique) {
+			const toKey = (doc) =>
+				JSON.stringify(this.unique.map((path) => doc[path]));
+			const taken = this.docs.map(toKey);
+
+			if (docs.some((doc) => taken.includes(toKey(doc)))) {
+				throw new Error('duplicate key');
+			}
+		}
+
 		for (const doc of docs) {
 			if (!('_id' in doc)) {
 				doc._id = new ObjectId();
@@ -303,6 +319,61 @@ for (const database of databases) {
 				const res = 'find' in adapter.getCollection('post');
 
 				expect(res).to.equal(true);
+			});
+		});
+
+		describe('::install', function () {
+			it('should stop duplicate ids', async function () {
+				await service.settings.adapter.install(model);
+				// the second time shouldn't matter
+				await service.settings.adapter.install(model);
+
+				let failed = false;
+				try {
+					await service.create(ctx, [
+						{
+							id: 'a',
+						},
+					]);
+					// eslint-disable-next-line
+				} catch (ex) {
+					failed = true;
+				}
+
+				const res = await service.select(ctx, {});
+
+				expect(failed).to.equal(true);
+				expect(res.length).to.equal(3);
+			});
+
+			it('should not index _id again', async function () {
+				const adapter = new MongoAdapter({
+					db: {
+						collection() {
+							throw new Error('nothing to do here');
+						},
+					},
+				});
+
+				const res = await adapter.install(
+					new Model(new ModelContext(hooks, converter), {
+						reference: 'author',
+						info: {
+							id: {
+								type: 'string',
+								primary: true,
+							},
+						},
+						structure: {
+							id: 'id',
+						},
+						storage: {
+							_id: 'id',
+						},
+					}),
+				);
+
+				expect(res).to.equal(undefined);
 			});
 		});
 

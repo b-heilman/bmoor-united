@@ -6,8 +6,11 @@ export {SqlAdapter} from './adapter.ts';
 export {postgres} from './dialect/postgres.ts';
 export {sqlite} from './dialect/sqlite.ts';
 export {
+	prepareChanges,
+	prepareColumns,
 	prepareDelete,
 	prepareInsert,
 	prepareQuery,
+	prepareTable,
 	prepareUpdate,
 } from './sql.ts';

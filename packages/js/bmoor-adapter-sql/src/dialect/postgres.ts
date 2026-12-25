@@ -1,6 +1,33 @@
 import type {SqlDialect} from '../dialect.interface.ts';
 
 export const postgres: SqlDialect = {
+	// timestamps are too big for an INTEGER
+	types: {
+		string: 'TEXT',
+		number: 'DOUBLE PRECISION',
+		float: 'DOUBLE PRECISION',
+		int: 'BIGINT',
+		boolean: 'BOOLEAN',
+		json: 'JSONB',
+		object: 'JSONB',
+	},
+
+	// to_regclass finds the same table a query would
+	columns(table, schema) {
+		return {
+			sql:
+				'SELECT a.attname AS "name", ' +
+				'format_type(a.atttypid, a.atttypmod) AS "type", ' +
+				'COALESCE(a.attnum = ANY(i.indkey), false) AS "isPrimary" ' +
+				'FROM pg_attribute a LEFT JOIN pg_index i ' +
+				'ON i.indrelid = a.attrelid AND i.indisprimary ' +
+				'WHERE a.attrelid = to_regclass(' +
+				"concat_ws('.', quote_ident($1::text), quote_ident($2::text))) " +
+				'AND a.attnum > 0 AND NOT a.attisdropped ORDER BY a.attnum',
+			params: [schema || null, table],
+		};
+	},
+
 	missing: 'DEFAULT',
 
 	param(position) {

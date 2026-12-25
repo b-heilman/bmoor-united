@@ -50,8 +50,30 @@ It needs sqlite 3.38 or up, for `RETURNING` and the json functions.
 
 ## Tables
 
-You make the tables. There's a column for each field, named by its storage path, so quote
-the ones with a dot or brackets: `"info.title"`, `"tags[].name"`.
+`install` makes the table for a model, or adds the columns an existing one is missing:
+
+```ts
+await adapter.install(authorModel);
+```
+
+There's a column for each field, named by its storage path, so quote the ones with a dot or
+brackets in your own sql: `"info.title"`, `"tags[].name"`. The primary fields are the primary
+key. Everything else can be null, the model is what checks required fields.
+
+When the model changes, run it again:
+
+| Change | What happens |
+| --- | --- |
+| New field | adds a column, null for the rows that are there |
+| Removed field | the column and its data stay |
+| Renamed storage path | the same as one removed and one new, so the data doesn't move |
+| Different type | throws `BM_ADAPTER_SQL_TYPE_CHANGED` |
+| Different primary fields | throws `BM_ADAPTER_SQL_PRIMARY_CHANGED` |
+
+It throws before it changes anything in that table. Do those changes, and moving data after a
+rename, in your own sql first. Column types it would never pick itself, like a `VARCHAR` you
+made by hand, are left alone. sqlite keeps some types in the same kind of column (`string` and
+`json`, `int` and `boolean`), so it can't tell those apart.
 
 | Type | postgres | sqlite |
 | --- | --- | --- |
@@ -60,6 +82,22 @@ the ones with a dot or brackets: `"info.title"`, `"tags[].name"`.
 | `int`, and dates | `BIGINT` | `INTEGER` |
 | `boolean` | `BOOLEAN` | `INTEGER` |
 | `json`, `object`, and lists | `JSONB` | `TEXT` |
+
+A type you added yourself needs a column type. The same setting replaces one from the table:
+
+```ts
+const adapter = new SqlAdapter({
+	dialect: postgres,
+	query,
+	types: {
+		uuid: 'UUID',
+		string: 'VARCHAR(255)',
+	},
+});
+```
+
+Ids aren't made for you, unless it's a single `int` primary key in sqlite. For the others use an
+`onCreate` hook, or change the column.
 
 Values are forced to the field's type both ways, so it doesn't matter that some drivers
 return a `BIGINT` as text.

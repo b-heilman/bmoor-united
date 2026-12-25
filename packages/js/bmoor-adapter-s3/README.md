@@ -21,7 +21,8 @@ const adapter = new S3Adapter({
 });
 ```
 
-`extension`, `files`, `loaders` and `retries` are the same as in `FileAdapter`.
+`extension`, `files`, `loaders`, `retries` and `install` are the same as in `FileAdapter`. The
+bucket has to be there already.
 
 It needs `s3:GetObject`, `s3:PutObject` and `s3:ListBucket`. Without the last one s3 answers
 a missing file with access denied, so the first write can't create it.

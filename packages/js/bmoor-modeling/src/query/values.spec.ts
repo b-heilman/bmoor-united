@@ -1,6 +1,6 @@
 import {expect} from 'chai';
 
-import {fitRow, fitValue} from './values.ts';
+import {fitRow, fitValue, pickRows} from './values.ts';
 
 describe('@bmoor/modeling :: query/values', function () {
 	describe('::fitValue', function () {
@@ -107,6 +107,85 @@ describe('@bmoor/modeling :: query/values', function () {
 			);
 
 			expect(res).to.deep.equal([1, 2]);
+		});
+	});
+
+	describe('::pickRows', function () {
+		it('should only keep the fields', function () {
+			const rows = [
+				{
+					id: 'a',
+					old: 1,
+					info: {
+						views: null,
+						old: 1,
+					},
+					// the second one shouldn't move up
+					items: [
+						{
+							old: 1,
+						},
+						{
+							name: 'x',
+							old: 1,
+						},
+					],
+					scores: [1, 2],
+					extra: {
+						any: 'thing',
+					},
+				},
+				{
+					id: 'b',
+					info: null,
+					items: [],
+					'owner.name': 'Ann',
+					'owner.old': 1,
+				},
+			];
+			const before = structuredClone(rows);
+
+			const res = pickRows(
+				rows,
+				[
+					'id',
+					'info.views',
+					'items[].name',
+					'scores[]',
+					'extra.any',
+					'extra',
+					'owner.name',
+				].map((path) => ({
+					path,
+				})),
+			);
+
+			expect(res).to.deep.equal([
+				{
+					id: 'a',
+					info: {
+						views: null,
+					},
+					items: [
+						{},
+						{
+							name: 'x',
+						},
+					],
+					scores: [1, 2],
+					extra: {
+						any: 'thing',
+					},
+				},
+				{
+					id: 'b',
+					info: null,
+					items: [],
+					'owner.name': 'Ann',
+				},
+			]);
+			expect(rows).to.deep.equal(before);
+			expect(pickRows(rows)).to.deep.equal(before);
 		});
 	});
 

@@ -9,7 +9,7 @@ import type {
 	RequestWhereExpression,
 } from '../request.interface.ts';
 import type {RowMatcher} from './rows.interface.ts';
-import {isList} from './values.ts';
+import {isList, pickRows} from './values.ts';
 
 // for adapters that can't query on their own.  A row is one model's datum, so series is
 // ignored in here
@@ -263,9 +263,11 @@ export function selectRows<T extends object>(
 		});
 	}
 
-	const matched = rows.filter(
-		buildMatcher(request.where, select.models[0].fields),
-	);
+	const fields = select.models[0].fields;
+	const matched = rows.filter(buildMatcher(request.where, fields));
 
-	return offsetRows(sortRows(matched, select.sorts), select.offset);
+	return pickRows(
+		offsetRows(sortRows(matched, select.sorts), select.offset),
+		fields,
+	);
 }

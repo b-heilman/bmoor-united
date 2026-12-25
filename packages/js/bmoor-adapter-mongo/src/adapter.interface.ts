@@ -13,6 +13,10 @@ export interface MongoCollectionInterface {
 			limit?: number;
 		},
 	): {toArray(): Promise<MongoDocument[]>};
+	createIndex(
+		keys: Record<string, 1>,
+		options: {unique: boolean},
+	): Promise<unknown>;
 	insertMany(docs: MongoDocument[]): Promise<unknown>;
 	updateMany(
 		filter: MongoFilter,

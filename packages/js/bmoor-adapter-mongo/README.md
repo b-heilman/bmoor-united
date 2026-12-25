@@ -34,8 +34,11 @@ Documents are nested the way the model's storage structure is: `info.title` is
 
 ## Ids
 
-If the model doesn't use `_id`, mongo still makes one, but you'll never see it. Put a unique
-index on your own primary field, nothing else stops duplicates.
+If the model doesn't use `_id`, mongo still makes one, but you'll never see it. Run
+`await adapter.install(authorModel)` once to put a unique index on your own primary fields,
+nothing else stops duplicates. It fails if there are duplicates already, and does nothing for
+a model that's stored by `_id`. Documents don't have a schema, so other changes to the model
+don't need anything. If you change the primary fields, drop the old index yourself.
 
 To use mongo's `ObjectId`, store the primary field as `_id` and add a converter:
 

@@ -1,6 +1,32 @@
 import type {SqlDialect} from '../dialect.interface.ts';
 
 export const sqlite: SqlDialect = {
+	types: {
+		string: 'TEXT',
+		number: 'REAL',
+		float: 'REAL',
+		int: 'INTEGER',
+		boolean: 'INTEGER',
+		json: 'TEXT',
+		object: 'TEXT',
+	},
+
+	// xinfo has the generated columns too
+	columns(table, schema) {
+		const params = [table];
+
+		if (schema) {
+			params.push(schema);
+		}
+
+		return {
+			sql:
+				'SELECT name AS "name", type AS "type", pk > 0 AS "isPrimary" ' +
+				`FROM pragma_table_xinfo(${params.map(() => '?').join(', ')})`,
+			params,
+		};
+	},
+
 	// there's no DEFAULT for a single value
 	missing: 'NULL',
 

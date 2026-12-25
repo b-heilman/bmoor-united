@@ -2,6 +2,7 @@ import type {ContextSecurityInterface} from '@bmoor/context';
 import {create} from '@bmoor/error';
 import {fitRow, isList, isStructured} from '@bmoor/modeling';
 import type {
+	ModelInterface,
 	RequestCreate,
 	RequestDelete,
 	RequestField,
@@ -13,11 +14,15 @@ import type {
 } from '@bmoor/modeling';
 
 import type {SqlAdapterSettings} from './adapter.interface.ts';
+import type {SqlColumn} from './dialect.interface.ts';
 import type {SqlPrepared} from './sql.interface.ts';
 import {
+	prepareChanges,
+	prepareColumns,
 	prepareDelete,
 	prepareInsert,
 	prepareQuery,
+	prepareTable,
 	prepareUpdate,
 } from './sql.ts';
 
@@ -55,6 +60,22 @@ export class SqlAdapter<
 
 			return fitRow(rtn, fields);
 		});
+	}
+
+	async install(model: ModelInterface): Promise<void> {
+		const {sql, params} = prepareColumns(this.settings, model);
+		const columns = <SqlColumn[]>await this.settings.query(sql, params);
+
+		let changes: SqlPrepared[];
+		if (columns.length) {
+			changes = prepareChanges(this.settings, model, columns);
+		} else {
+			changes = [prepareTable(this.settings, model)];
+		}
+
+		for (const change of changes) {
+			await this.settings.query(change.sql, change.params);
+		}
 	}
 
 	async create(

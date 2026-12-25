@@ -2,6 +2,7 @@ import type {ContextSecurityInterface} from '@bmoor/context';
 import {create} from '@bmoor/error';
 import {fitRow, readOffset} from '@bmoor/modeling';
 import type {
+	ModelInterface,
 	RequestCreate,
 	RequestDelete,
 	RequestRead,
@@ -38,6 +39,25 @@ export class MongoAdapter<
 		const collections = this.settings.collections || {};
 
 		return this.settings.db.collection(collections[name] || name);
+	}
+
+	// mongo makes the collection by itself, but only _id is unique without an index
+	async install(model: ModelInterface): Promise<void> {
+		const paths = model
+			.getPrimaryFields()
+			.map((field) => toMongoPath(field.getStoragePath()));
+
+		if (paths.length !== 1 || paths[0] !== '_id') {
+			const keys: Record<string, 1> = {};
+
+			for (const path of paths) {
+				keys[path] = 1;
+			}
+
+			await this.getCollection(model.getReference()).createIndex(keys, {
+				unique: true,
+			});
+		}
 	}
 
 	async create(

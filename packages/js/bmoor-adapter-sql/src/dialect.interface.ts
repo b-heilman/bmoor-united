@@ -1,5 +1,19 @@
+import type {SqlPrepared} from './sql.interface.ts';
+
+// a column the table has now
+export interface SqlColumn {
+	name: string;
+	type: string;
+	isPrimary: boolean | number;
+}
+
 // what postgres and sqlite do differently, any database with RETURNING should fit
 export interface SqlDialect {
+	// column types by field type, lists use the one for json
+	types: Record<string, string>;
+	// reads the SqlColumns of a table, no rows if there isn't one
+	columns(table: string, schema?: string): SqlPrepared;
+
 	// the placeholder for a param, positions start at 1
 	param(position: number): string;
 	// goes in an insert for a value the row doesn't have

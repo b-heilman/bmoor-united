@@ -3,8 +3,9 @@ import {basename} from 'node:path';
 import {MemoryAdapter} from '@bmoor/adapter-memory';
 import type {ContextSecurityInterface} from '@bmoor/context';
 import {create} from '@bmoor/error';
-import {fitRow} from '@bmoor/modeling';
+import {fitRow, getStorageModel} from '@bmoor/modeling';
 import type {
+	ModelInterface,
 	RequestCreate,
 	RequestDelete,
 	RequestField,
@@ -79,7 +80,7 @@ export class FileAdapter<
 	async load(
 		path: string,
 		fields: RequestField[],
-	): Promise<{table: LoaderTable; version: string}> {
+	): Promise<{table: LoaderTable; content: Uint8Array; version: string}> {
 		const loader = this.getLoader(path);
 		const file = await this.settings.store.read(path);
 
@@ -91,6 +92,7 @@ export class FileAdapter<
 					rows: table.rows.map((row) => fitRow(row, fields)),
 					source: table.source,
 				},
+				content: file.content,
 				version: file.version,
 			};
 		} else {
@@ -98,6 +100,7 @@ export class FileAdapter<
 				table: {
 					rows: [],
 				},
+				content: null,
 				version: null,
 			};
 		}
@@ -115,7 +118,7 @@ export class FileAdapter<
 
 		for (let i = 0; i < attempts; i++) {
 			// always from a fresh read, or I'd undo what the other process wrote
-			const {table, version} = await this.load(path, fields);
+			const {table, content, version} = await this.load(path, fields);
 			const memory = new MemoryAdapter<AdapterT>({
 				[model.name]: table.rows,
 			});
@@ -123,19 +126,19 @@ export class FileAdapter<
 
 			let saved = true;
 			if (isChanged(res)) {
-				saved = await store.write(
-					path,
-					await this.getLoader(path).serialize(
-						{
-							rows: memory
-								.getRows(model.name)
-								.map((row) => fitRow(row, fields)),
-							source: table.source,
-						},
-						fields,
-					),
-					version,
+				const changed = await this.getLoader(path).serialize(
+					{
+						rows: memory
+							.getRows(model.name)
+							.map((row) => fitRow(row, fields)),
+						source: table.source,
+					},
+					fields,
 				);
+
+				if (!content || Buffer.compare(content, changed) !== 0) {
+					saved = await store.write(path, changed, version);
+				}
 			}
 
 			if (saved) {
@@ -168,6 +171,15 @@ export class FileAdapter<
 		);
 
 		return rtn;
+	}
+
+	// saves the rows that are there the way the model wants them now, or a file without any
+	async install(model: ModelInterface): Promise<void> {
+		await this.change(
+			getStorageModel(model),
+			async () => null,
+			() => true,
+		);
 	}
 
 	async create(

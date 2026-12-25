@@ -157,6 +157,21 @@ one read for each relationship, however many records there are.
 - You can't sort or filter a model by what's joined to it, or limit how many are mounted.
 - `externalSelect` takes external paths in the joins too, and the mount has to be external.
 
+### Installing
+
+`install` gets an adapter's storage ready for a model: it makes the table, file or index if
+there isn't one, and updates it to fit the model otherwise. Nothing calls it for you, so put
+all of your services in a script and run that whenever a model changes:
+
+```ts
+for (const service of [authors, posts]) {
+	await service.settings.adapter.install(service.getModel());
+}
+```
+
+It never drops anything, and throws on a change that could lose data. What that is depends on
+the adapter, see its README. `install` is optional for an adapter you write yourself.
+
 `@bmoor/adapter-memory` is a complete adapter to test with or copy from. If your storage
 can't filter or sort, `selectRows` answers a read from a list of rows:
 
@@ -166,12 +181,15 @@ async read(ctx, request) {
 }
 ```
 
-`buildMatcher(where, fields)`, `sortRows` and `offsetRows` are the steps on their own, so an
-adapter can use the matcher to find the rows to update or delete. How they behave:
+`buildMatcher(where, fields)`, `sortRows`, `offsetRows` and `pickRows(rows, fields)` are the
+steps on their own, so an adapter can use the matcher to find the rows to update or delete.
+How they behave:
 
 - Rows can be nested (`{owner: {name: 'Ann'}}`) or flat by storage path
   (`{'owner.name': 'Ann'}`).
-  They come back as they went in, and a service expects nested ones.
+  They come back the way they went in, and a service expects nested ones.
+- Only the model's fields come back, a stored row can have more than that. A request without
+  fields gets all of it.
 - `eq` with null matches null and missing values. An undefined value matches nothing.
 - Types don't mix: `'10'` never matches `10`, so turn text into numbers first.
 - Lists (`tags[].name`, or a field with `isMany`) match if any item does. `buildMatcher` needs
