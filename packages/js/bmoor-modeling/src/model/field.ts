@@ -2,6 +2,7 @@ import {DynamicObject} from '@bmoor/object';
 import {Path, PathInterface} from '@bmoor/path';
 import {Field, FieldType} from '@bmoor/schema';
 
+import {isTimestamp} from '../timestamp.ts';
 import type {
 	ModelFieldInfo,
 	ModelFieldInterface,
@@ -38,7 +39,15 @@ export class ModelField<T = unknown>
 	}
 
 	getExternalType(): FieldType {
-		return this.source.info.external || this.getType();
+		const {external} = this.source.info;
+
+		if (external) {
+			return external;
+		} else if (isTimestamp(this.getType())) {
+			return 'string';
+		} else {
+			return this.getType();
+		}
 	}
 
 	readStorage(root: DynamicObject<T>): T {

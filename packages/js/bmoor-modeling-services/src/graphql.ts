@@ -13,10 +13,12 @@ import {
 	buildRelatedSelect,
 	dictToGraphql,
 	fromExternalValue,
+	isTimestamp,
 	pathToKeys,
 	readJoinValue,
 	selectRelated,
 	stripList,
+	textToTimestamp,
 	trackScalar,
 	wrapMany,
 } from '@bmoor/modeling';
@@ -215,8 +217,13 @@ function readArg(
 	field: ModelFieldInterface,
 	value: unknown,
 ): unknown {
+	const type = field.getType();
+
 	if (model.getExternalFields().includes(field)) {
 		return fromExternalValue(model, field, value);
+	} else if (isTimestamp(type) && field.getExternalType() === 'string') {
+		// the arg is still a string, even without a place in the external structure
+		return textToTimestamp(type, value);
 	} else {
 		// not external, so there's nothing to convert
 		return value;

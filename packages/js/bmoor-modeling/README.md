@@ -48,7 +48,7 @@ const authorModel = new Model(ctx, {
 			need: FieldNeed.required,
 		},
 		createdAt: {
-			type: 'number',
+			type: 'timestamp_ms',
 		},
 	},
 	structure: {
@@ -57,7 +57,7 @@ const authorModel = new Model(ctx, {
 		createdAt: 'createdAt',
 	},
 	hooks: {
-		createdAt: 'createTimestamp', // set to Date.now() on create
+		createdAt: 'createTimestamp', // set to right now on create
 	},
 });
 
@@ -217,6 +217,18 @@ storage: {
 },
 ```
 
+`timestamp_ms` and `timestamp_s` are whole numbers in the model and in storage, and an iso string
+on the outside (`external*` methods and GraphQL), with or without an `external` structure:
+
+| | Model and storage | Outside |
+| --- | --- | --- |
+| `timestamp_ms` | `1704153600000` | `'2024-01-02T00:00:00.000Z'` |
+| `timestamp_s` | `1704153600` | `'2024-01-02T00:00:00.000Z'` |
+
+Coming in, `2024-01-02` works too, and a time without a zone is utc. Anything else throws
+`BM_MODELING_DATE`. Seconds drop the ms. The timestamp hooks write what the field's type counts.
+Set `external: 'timestamp_ms'` to keep the number on the outside.
+
 A list has to be a list in every structure: `tags[].name` can be stored as `tag_names[]` or
 `labels[].text`, but `new Model` throws for `tag_names`.
 
@@ -238,7 +250,7 @@ builder.toString();
 // type author {
 // 	id: ID!
 // 	name: String!
-// 	createdAt: Float
+// 	createdAt: String
 // }
 ```
 

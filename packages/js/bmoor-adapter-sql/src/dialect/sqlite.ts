@@ -6,6 +6,8 @@ export const sqlite: SqlDialect = {
 		number: 'REAL',
 		float: 'REAL',
 		int: 'INTEGER',
+		timestamp_ms: 'INTEGER',
+		timestamp_s: 'INTEGER',
 		boolean: 'INTEGER',
 		json: 'TEXT',
 		object: 'TEXT',

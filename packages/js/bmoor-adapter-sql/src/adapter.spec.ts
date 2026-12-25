@@ -78,7 +78,10 @@ for (const database of databases) {
 					type: 'number',
 				},
 				createdAt: {
-					type: 'int',
+					type: 'timestamp_ms',
+				},
+				seenAt: {
+					type: 'timestamp_s',
 				},
 				isLive: {
 					type: 'boolean',
@@ -112,6 +115,10 @@ for (const database of databases) {
 					ref: 'createdAt',
 				},
 				{
+					path: 'seenAt',
+					ref: 'seenAt',
+				},
+				{
 					path: 'isLive',
 					ref: 'isLive',
 				},
@@ -137,6 +144,7 @@ for (const database of databases) {
 					views: 1.5,
 				},
 				createdAt: 1797650677342,
+				seenAt: 1797650677,
 				isLive: true,
 				scores: [1, 20],
 				tags: [

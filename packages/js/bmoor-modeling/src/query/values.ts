@@ -2,6 +2,7 @@ import {create} from '@bmoor/error';
 import {Path, explode, pathToKeys, stripList} from '@bmoor/path';
 
 import type {RequestField} from '../request.interface.ts';
+import {fromMs, isTimestamp, readDate} from '../timestamp.ts';
 
 export function isList(field: RequestField): boolean {
 	return field.isMany || field.path.indexOf('[]') !== -1;
@@ -26,35 +27,19 @@ function failType(field: RequestField, value: unknown) {
 	});
 }
 
-// somebody wrote a date by hand, without a time zone it's utc
-function readDate(text: string): number {
-	const [, day, time, zone] =
-		/^(\d{4}-\d{2}-\d{2})(?:[T ](\d{2}:\d{2}[\d:.]*)(Z|[+-]\d{2}:?\d{2})?)?$/.exec(
-			text,
-		) || [];
-
-	if (time) {
-		return Date.parse(day + 'T' + time + (zone || 'Z'));
-	} else if (day) {
-		return Date.parse(day);
-	} else {
-		return NaN;
-	}
-}
-
-// dates are timestamps at rest, in ms like the timestamp hooks
+// dates become a timestamp, in ms unless the type says otherwise
 function toNumber(field: RequestField, value: unknown): number {
 	let rtn = NaN;
 
 	if (typeof value === 'number' || typeof value === 'bigint') {
 		rtn = Number(value);
 	} else if (value instanceof Date) {
-		rtn = value.getTime();
+		rtn = fromMs(field.type, value.getTime());
 	} else if (typeof value === 'string' && value.trim() !== '') {
 		rtn = Number(value);
 
 		if (Number.isNaN(rtn)) {
-			rtn = readDate(value.trim());
+			rtn = fromMs(field.type, readDate(value.trim()));
 		}
 	}
 
@@ -62,7 +47,8 @@ function toNumber(field: RequestField, value: unknown): number {
 	if (
 		!Number.isFinite(rtn) ||
 		(typeof value === 'bigint' && !Number.isSafeInteger(rtn)) ||
-		(field.type === 'int' && !Number.isSafeInteger(rtn))
+		((field.type === 'int' || isTimestamp(field.type)) &&
+			!Number.isSafeInteger(rtn))
 	) {
 		throw failType(field, value);
 	}
@@ -104,7 +90,10 @@ export function fitValue(field: RequestField, value: unknown): unknown {
 		return null;
 	} else if (field.type === 'boolean') {
 		return toBoolean(field, value);
-	} else if (['number', 'float', 'int'].includes(field.type)) {
+	} else if (
+		['number', 'float', 'int'].includes(field.type) ||
+		isTimestamp(field.type)
+	) {
 		return toNumber(field, value);
 	} else {
 		// structured values are fine as they are, and I don't know any other types

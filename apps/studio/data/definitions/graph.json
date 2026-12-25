@@ -1,0 +1,652 @@
+[
+  {
+    "reference": "season",
+    "definition": {
+      "intervals": [
+        {
+          "ref": "1",
+          "label": "Week 1",
+          "order": 1
+        },
+        {
+          "ref": "2",
+          "label": "Week 2",
+          "order": 2
+        },
+        {
+          "ref": "3",
+          "label": "Week 3",
+          "order": 3
+        },
+        {
+          "ref": "4",
+          "label": "Week 4",
+          "order": 4
+        }
+      ],
+      "sections": {
+        "1": {
+          "root": {
+            "ref": "__root__",
+            "type": "root"
+          },
+          "nodes": [
+            {
+              "ref": "red",
+              "type": "team",
+              "edges": {
+                "opponent": [
+                  "blue"
+                ]
+              }
+            },
+            {
+              "ref": "blue",
+              "type": "team",
+              "edges": {
+                "opponent": [
+                  "red"
+                ]
+              }
+            },
+            {
+              "ref": "r-1",
+              "type": "player",
+              "metadata": {
+                "position": "qb"
+              },
+              "parentRef": "red"
+            },
+            {
+              "ref": "r-2",
+              "type": "player",
+              "metadata": {
+                "position": "rb"
+              },
+              "parentRef": "red"
+            },
+            {
+              "ref": "b-1",
+              "type": "player",
+              "metadata": {
+                "position": "qb"
+              },
+              "parentRef": "blue"
+            },
+            {
+              "ref": "b-2",
+              "type": "player",
+              "metadata": {
+                "position": "rb"
+              },
+              "parentRef": "blue"
+            },
+            {
+              "ref": "green",
+              "type": "team",
+              "edges": {
+                "opponent": [
+                  "gold"
+                ]
+              }
+            },
+            {
+              "ref": "gold",
+              "type": "team",
+              "edges": {
+                "opponent": [
+                  "green"
+                ]
+              }
+            },
+            {
+              "ref": "g-1",
+              "type": "player",
+              "metadata": {
+                "position": "qb"
+              },
+              "parentRef": "green"
+            },
+            {
+              "ref": "g-2",
+              "type": "player",
+              "metadata": {
+                "position": "rb"
+              },
+              "parentRef": "green"
+            },
+            {
+              "ref": "y-1",
+              "type": "player",
+              "metadata": {
+                "position": "qb"
+              },
+              "parentRef": "gold"
+            },
+            {
+              "ref": "y-2",
+              "type": "player",
+              "metadata": {
+                "position": "rb"
+              },
+              "parentRef": "gold"
+            }
+          ],
+          "events": [
+            {
+              "ref": "w1-red-blue",
+              "connections": [
+                {
+                  "nodeRef": "r-1",
+                  "features": {
+                    "yards": 222,
+                    "touchdowns": 0
+                  }
+                },
+                {
+                  "nodeRef": "r-2",
+                  "features": {
+                    "yards": 87,
+                    "touchdowns": 1
+                  }
+                },
+                {
+                  "nodeRef": "b-1",
+                  "features": {
+                    "yards": 341,
+                    "touchdowns": 1
+                  }
+                },
+                {
+                  "nodeRef": "b-2",
+                  "features": {
+                    "yards": 52,
+                    "touchdowns": 2
+                  }
+                }
+              ]
+            },
+            {
+              "ref": "w1-green-gold",
+              "connections": [
+                {
+                  "nodeRef": "g-1",
+                  "features": {
+                    "yards": 233,
+                    "touchdowns": 3
+                  }
+                },
+                {
+                  "nodeRef": "g-2",
+                  "features": {
+                    "yards": 88,
+                    "touchdowns": 2
+                  }
+                },
+                {
+                  "nodeRef": "y-1",
+                  "features": {
+                    "yards": 278,
+                    "touchdowns": 0
+                  }
+                },
+                {
+                  "nodeRef": "y-2",
+                  "features": {
+                    "yards": 87,
+                    "touchdowns": 1
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "2": {
+          "root": {
+            "ref": "__root__",
+            "type": "root"
+          },
+          "nodes": [
+            {
+              "ref": "red",
+              "type": "team",
+              "edges": {
+                "opponent": [
+                  "green"
+                ]
+              }
+            },
+            {
+              "ref": "green",
+              "type": "team",
+              "edges": {
+                "opponent": [
+                  "red"
+                ]
+              }
+            },
+            {
+              "ref": "r-1",
+              "type": "player",
+              "metadata": {
+                "position": "qb"
+              },
+              "parentRef": "red"
+            },
+            {
+              "ref": "r-2",
+              "type": "player",
+              "metadata": {
+                "position": "rb"
+              },
+              "parentRef": "red"
+            },
+            {
+              "ref": "g-1",
+              "type": "player",
+              "metadata": {
+                "position": "qb"
+              },
+              "parentRef": "green"
+            },
+            {
+              "ref": "g-2",
+              "type": "player",
+              "metadata": {
+                "position": "rb"
+              },
+              "parentRef": "green"
+            },
+            {
+              "ref": "blue",
+              "type": "team",
+              "edges": {
+                "opponent": [
+                  "gold"
+                ]
+              }
+            },
+            {
+              "ref": "gold",
+              "type": "team",
+              "edges": {
+                "opponent": [
+                  "blue"
+                ]
+              }
+            },
+            {
+              "ref": "b-1",
+              "type": "player",
+              "metadata": {
+                "position": "qb"
+              },
+              "parentRef": "blue"
+            },
+            {
+              "ref": "b-2",
+              "type": "player",
+              "metadata": {
+                "position": "rb"
+              },
+              "parentRef": "blue"
+            },
+            {
+              "ref": "y-1",
+              "type": "player",
+              "metadata": {
+                "position": "qb"
+              },
+              "parentRef": "gold"
+            },
+            {
+              "ref": "y-2",
+              "type": "player",
+              "metadata": {
+                "position": "rb"
+              },
+              "parentRef": "gold"
+            }
+          ],
+          "events": [
+            {
+              "ref": "w2-red-green",
+              "connections": [
+                {
+                  "nodeRef": "r-1",
+                  "features": {
+                    "yards": 322,
+                    "touchdowns": 2
+                  }
+                },
+                {
+                  "nodeRef": "r-2",
+                  "features": {
+                    "yards": 57,
+                    "touchdowns": 3
+                  }
+                },
+                {
+                  "nodeRef": "g-1",
+                  "features": {
+                    "yards": 330,
+                    "touchdowns": 0
+                  }
+                },
+                {
+                  "nodeRef": "g-2",
+                  "features": {
+                    "yards": 95,
+                    "touchdowns": 1
+                  }
+                }
+              ]
+            },
+            {
+              "ref": "w2-blue-gold",
+              "connections": [
+                {
+                  "nodeRef": "b-1",
+                  "features": {
+                    "yards": 264,
+                    "touchdowns": 0
+                  }
+                },
+                {
+                  "nodeRef": "b-2",
+                  "features": {
+                    "yards": 108,
+                    "touchdowns": 2
+                  }
+                },
+                {
+                  "nodeRef": "y-1",
+                  "features": {
+                    "yards": 318,
+                    "touchdowns": 0
+                  }
+                },
+                {
+                  "nodeRef": "y-2",
+                  "features": {
+                    "yards": 116,
+                    "touchdowns": 2
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "3": {
+          "root": {
+            "ref": "__root__",
+            "type": "root"
+          },
+          "nodes": [
+            {
+              "ref": "red",
+              "type": "team",
+              "edges": {
+                "opponent": [
+                  "gold"
+                ]
+              }
+            },
+            {
+              "ref": "gold",
+              "type": "team",
+              "edges": {
+                "opponent": [
+                  "red"
+                ]
+              }
+            },
+            {
+              "ref": "r-1",
+              "type": "player",
+              "metadata": {
+                "position": "qb"
+              },
+              "parentRef": "red"
+            },
+            {
+              "ref": "r-2",
+              "type": "player",
+              "metadata": {
+                "position": "rb"
+              },
+              "parentRef": "red"
+            },
+            {
+              "ref": "y-1",
+              "type": "player",
+              "metadata": {
+                "position": "qb"
+              },
+              "parentRef": "gold"
+            },
+            {
+              "ref": "y-2",
+              "type": "player",
+              "metadata": {
+                "position": "rb"
+              },
+              "parentRef": "gold"
+            },
+            {
+              "ref": "blue",
+              "type": "team",
+              "edges": {
+                "opponent": [
+                  "green"
+                ]
+              }
+            },
+            {
+              "ref": "green",
+              "type": "team",
+              "edges": {
+                "opponent": [
+                  "blue"
+                ]
+              }
+            },
+            {
+              "ref": "b-1",
+              "type": "player",
+              "metadata": {
+                "position": "qb"
+              },
+              "parentRef": "blue"
+            },
+            {
+              "ref": "b-2",
+              "type": "player",
+              "metadata": {
+                "position": "rb"
+              },
+              "parentRef": "blue"
+            },
+            {
+              "ref": "g-1",
+              "type": "player",
+              "metadata": {
+                "position": "qb"
+              },
+              "parentRef": "green"
+            },
+            {
+              "ref": "g-2",
+              "type": "player",
+              "metadata": {
+                "position": "rb"
+              },
+              "parentRef": "green"
+            }
+          ],
+          "events": [
+            {
+              "ref": "w3-red-gold",
+              "connections": [
+                {
+                  "nodeRef": "r-1",
+                  "features": {
+                    "yards": 294,
+                    "touchdowns": 0
+                  }
+                },
+                {
+                  "nodeRef": "r-2",
+                  "features": {
+                    "yards": 58,
+                    "touchdowns": 0
+                  }
+                },
+                {
+                  "nodeRef": "y-1",
+                  "features": {
+                    "yards": 184,
+                    "touchdowns": 0
+                  }
+                },
+                {
+                  "nodeRef": "y-2",
+                  "features": {
+                    "yards": 58,
+                    "touchdowns": 0
+                  }
+                }
+              ]
+            },
+            {
+              "ref": "w3-blue-green",
+              "connections": [
+                {
+                  "nodeRef": "b-1",
+                  "features": {
+                    "yards": 233,
+                    "touchdowns": 1
+                  }
+                },
+                {
+                  "nodeRef": "b-2",
+                  "features": {
+                    "yards": 39,
+                    "touchdowns": 1
+                  }
+                },
+                {
+                  "nodeRef": "g-1",
+                  "features": {
+                    "yards": 281,
+                    "touchdowns": 3
+                  }
+                },
+                {
+                  "nodeRef": "g-2",
+                  "features": {
+                    "yards": 101,
+                    "touchdowns": 3
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "4": {
+          "root": {
+            "ref": "__root__",
+            "type": "root"
+          },
+          "nodes": [
+            {
+              "ref": "red",
+              "type": "team",
+              "edges": {
+                "opponent": [
+                  "blue"
+                ]
+              }
+            },
+            {
+              "ref": "blue",
+              "type": "team",
+              "edges": {
+                "opponent": [
+                  "red"
+                ]
+              }
+            },
+            {
+              "ref": "r-1",
+              "type": "player",
+              "metadata": {
+                "position": "qb"
+              },
+              "parentRef": "red"
+            },
+            {
+              "ref": "r-2",
+              "type": "player",
+              "metadata": {
+                "position": "rb"
+              },
+              "parentRef": "red"
+            },
+            {
+              "ref": "b-1",
+              "type": "player",
+              "metadata": {
+                "position": "qb"
+              },
+              "parentRef": "blue"
+            },
+            {
+              "ref": "b-2",
+              "type": "player",
+              "metadata": {
+                "position": "rb"
+              },
+              "parentRef": "blue"
+            }
+          ],
+          "events": [
+            {
+              "ref": "w4-red-blue",
+              "connections": [
+                {
+                  "nodeRef": "r-1",
+                  "features": {
+                    "yards": 181,
+                    "touchdowns": 3
+                  }
+                },
+                {
+                  "nodeRef": "r-2",
+                  "features": {
+                    "yards": 90,
+                    "touchdowns": 0
+                  }
+                },
+                {
+                  "nodeRef": "b-1",
+                  "features": {
+                    "yards": 224,
+                    "touchdowns": 0
+                  }
+                },
+                {
+                  "nodeRef": "b-2",
+                  "features": {
+                    "yards": 92,
+                    "touchdowns": 2
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  }
+]

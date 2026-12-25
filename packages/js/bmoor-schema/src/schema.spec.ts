@@ -117,4 +117,32 @@ describe('bmoor-schema :: schema', function () {
 			});
 		});
 	});
+
+	describe('::toJSON', function () {
+		it('should not add anything to the structure', function () {
+			const schema = new Schema({
+				reference: 'test',
+				info: {
+					id: {
+						type: 'string',
+					},
+				},
+				structure: [
+					{
+						path: 'id',
+						ref: 'id',
+					},
+				],
+			});
+
+			const res = schema.toJSON();
+
+			expect(res.structure).to.deep.equal([
+				{
+					path: 'id',
+					ref: 'id',
+				},
+			]);
+		});
+	});
 });

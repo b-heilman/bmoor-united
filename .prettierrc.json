@@ -17,5 +17,14 @@
 	],
   	"importOrderSortSpecifiers": true,
     "importOrderSeparation": true,
-	"importOrderParserPlugins": ["typescript"]
+	"importOrderParserPlugins": ["typescript"],
+
+	"overrides": [
+		{
+			"files": "*.tsx",
+			"options": {
+				"importOrderParserPlugins": ["typescript", "jsx"]
+			}
+		}
+	]
 }

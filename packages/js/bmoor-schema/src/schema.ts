@@ -66,7 +66,7 @@ export class Schema implements SchemaInterface {
 			// base defintion
 			const fields: FieldJSON[] = reduceStructure(schema.structure).map(
 				(field) =>
-					Object.assign(field, {
+					Object.assign({}, field, {
 						info: schema.info[field.ref],
 					}),
 			);

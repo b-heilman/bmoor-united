@@ -1,0 +1,112 @@
+body {
+	margin: 0;
+	background: var(--viz-page);
+}
+
+.studio {
+	display: flex;
+	flex-direction: column;
+	height: 100vh;
+}
+
+.studio > header {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px 24px;
+	padding: 8px 16px;
+	border-bottom: 1px solid var(--viz-line);
+	background: var(--viz-surface);
+}
+
+.studio h1 {
+	margin: 0;
+	font-size: 16px;
+	font-weight: 700;
+}
+
+.studio > main {
+	flex: 1;
+	min-height: 0;
+	padding: 12px;
+	overflow: auto;
+}
+
+.studio-page {
+	height: 100%;
+}
+
+.studio-page[hidden] {
+	display: none;
+}
+
+.studio p {
+	margin: 0;
+}
+
+.studio pre {
+	margin: 0;
+	font-family: var(--viz-mono);
+	font-size: 12px;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+.studio-stack {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+}
+
+.studio-note {
+	color: var(--viz-ink-soft);
+	font-size: 12px;
+}
+
+.studio-graphs {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+}
+
+.studio-graph {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+}
+
+.studio-graph > .viz-split {
+	height: 520px;
+}
+
+.studio-graph > .viz-panel {
+	height: auto;
+}
+
+.studio-import {
+	display: inline-flex;
+	align-items: center;
+	border: 1px solid var(--viz-line-strong);
+	border-radius: 6px;
+	padding: 4px 12px;
+	background: var(--viz-surface);
+	cursor: pointer;
+}
+
+.studio-import:focus-within {
+	outline: 2px solid var(--viz-accent);
+}
+
+.studio-import input {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	opacity: 0;
+}
+
+@media (max-width: 900px) {
+	.studio-graph > .viz-split,
+	.studio-page {
+		height: auto;
+	}
+}

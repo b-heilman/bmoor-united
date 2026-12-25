@@ -57,12 +57,13 @@ describe('@bmoor/modeling :: query/values', function () {
 		});
 
 		it('should turn dates into timestamps', function () {
-			const res = fitAll('int', [
+			const res = fitAll('timestamp_ms', [
 				new Date(1704153600000),
 				'2024-01-02',
 				'2024-01-02 00:00',
 				'2024-01-02T01:00:00.000+01:00',
 				'01/02/2024',
+				1.5,
 			]);
 
 			expect(res).to.deep.equal([
@@ -70,6 +71,25 @@ describe('@bmoor/modeling :: query/values', function () {
 				1704153600000,
 				1704153600000,
 				1704153600000,
+				'failed',
+				'failed',
+			]);
+		});
+
+		it('should turn dates into seconds', function () {
+			const res = fitAll('timestamp_s', [
+				new Date(1704153600999),
+				'2024-01-02',
+				1704153600,
+				'1704153600',
+				'abc',
+			]);
+
+			expect(res).to.deep.equal([
+				1704153600,
+				1704153600,
+				1704153600,
+				1704153600,
 				'failed',
 			]);
 		});

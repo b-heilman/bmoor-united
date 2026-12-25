@@ -1,0 +1,54 @@
+{
+  "name": "@bmoor/graph-viz",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "React components to draw graphs and how they change over time",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "bmoor-source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./style.css": "./style.css"
+  },
+  "files": [
+    "dist",
+    "style.css"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+ssh://git@github.com/b-heilman/bmoor-united.git"
+  },
+  "author": "Brian Heilman",
+  "license": "MIT",
+  "bugs": {
+    "url": "https://github.com/b-heilman/bmoor-united/issues"
+  },
+  "homepage": "https://github.com/b-heilman/bmoor-united/blob/main/packages/js/bmoor-graph-viz/README.md",
+  "dependencies": {
+    "@bmoor/graph": "^1.0.0",
+    "@bmoor/graph-compute": "^1.0.0",
+    "@bmoor/viz": "^1.0.0"
+  },
+  "peerDependencies": {
+    "react": "^18.0.0 || ^19.0.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "lint": "eslint --fix ./src",
+    "test": "mocha --recursive \"./src/**/*.spec.{ts,tsx}\""
+  },
+  "keywords": [
+    "react",
+    "graph",
+    "interval"
+  ]
+}

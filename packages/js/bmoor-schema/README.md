@@ -118,6 +118,10 @@ generateTypescript(dict, post);
 // }
 ```
 
+The types are `string`, `number`, `int`, `float`, `boolean`, `timestamp_ms`,
+`timestamp_s`, `object` and `json`. The timestamps are whole numbers since the epoch, in ms or
+seconds.
+
 `addSchema` throws if a field's type isn't in the typing, so add your own with
 `types.addType(...)` before the schemas that use them. A list is `isMany: true` on the
 item's type (or a path ending in `[]`), there's no array type. For a list of objects, put

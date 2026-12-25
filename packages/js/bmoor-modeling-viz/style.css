@@ -1,0 +1,104 @@
+/* needs @bmoor/viz/style.css too, the variables come from there */
+.viz-schema rect {
+	fill: var(--viz-surface);
+	stroke: var(--viz-line-strong);
+}
+
+.viz-schema line {
+	stroke: var(--viz-line);
+}
+
+.viz-schema text {
+	fill: var(--viz-ink);
+	font-size: 12px;
+	font-family: var(--viz-mono);
+}
+
+.viz-schema .viz-schema-name {
+	font-family: var(--viz-font);
+	font-size: 14px;
+	font-weight: 600;
+}
+
+.viz-schema .viz-schema-type {
+	fill: var(--viz-ink-soft);
+}
+
+.viz-schema .is-primary text:first-child {
+	font-weight: 700;
+	text-decoration: underline;
+}
+
+.viz-schema.is-missing rect {
+	stroke: var(--viz-critical);
+	stroke-dasharray: 5 4;
+}
+
+.viz-node:hover .viz-schema rect {
+	stroke: var(--viz-ink-soft);
+}
+
+.viz-node:focus-visible .viz-schema rect,
+.viz-node.is-selected .viz-schema rect {
+	stroke: var(--viz-accent);
+	stroke-width: 2;
+}
+
+.viz-model {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+}
+
+.viz-model h3 {
+	margin: 8px 0 0;
+	font-size: 14px;
+	font-weight: 600;
+}
+
+.viz-model p {
+	margin: 0;
+}
+
+.viz-model .viz-table th,
+.viz-model .viz-table td {
+	padding: 4px;
+	border-bottom: 0;
+	vertical-align: top;
+}
+
+.viz-model .viz-table td:has(input[type='text']) {
+	min-width: 104px;
+}
+
+.viz-model .viz-table td:has(select) {
+	min-width: 98px;
+}
+
+.viz-model .viz-table .viz-field-check {
+	min-height: 32px;
+	justify-content: center;
+}
+
+.viz-relationship {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	min-width: 0;
+	margin: 0;
+	padding: 8px 12px 12px;
+	border: 1px solid var(--viz-line);
+	border-radius: 6px;
+}
+
+.viz-relationship legend {
+	padding: 0 4px;
+	font-weight: 600;
+}
+
+.viz-relationship-row {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+	align-items: end;
+	gap: 8px;
+}

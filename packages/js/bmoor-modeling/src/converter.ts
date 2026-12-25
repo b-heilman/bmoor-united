@@ -1,6 +1,26 @@
 import {FieldType} from '@bmoor/schema';
 
 import type {ConvertFn, ConveterInterface} from './converter.interface.ts';
+import {
+	fromMs,
+	textToTimestamp,
+	timestampToText,
+	toMs,
+} from './timestamp.ts';
+
+function changeUnit(from: FieldType, to: FieldType): ConvertFn {
+	const fn: ConvertFn = (v) => {
+		if (v === undefined || v === null) {
+			return v;
+		} else if (Array.isArray(v)) {
+			return v.map(fn);
+		} else {
+			return fromMs(to, toMs(from, v));
+		}
+	};
+
+	return fn;
+}
 
 export class Converter implements ConveterInterface {
 	index: Record<FieldType, Record<FieldType, ConvertFn>>;
@@ -43,10 +63,20 @@ export const converter = new Converter({
 		json: (v: string) => {
 			return JSON.parse(v);
 		},
+		timestamp_ms: (v: string) => textToTimestamp('timestamp_ms', v),
+		timestamp_s: (v: string) => textToTimestamp('timestamp_s', v),
 	},
 	json: {
 		string: (v: object) => {
 			return JSON.stringify(v);
 		},
+	},
+	timestamp_ms: {
+		string: (v: number) => timestampToText('timestamp_ms', v),
+		timestamp_s: changeUnit('timestamp_ms', 'timestamp_s'),
+	},
+	timestamp_s: {
+		string: (v: number) => timestampToText('timestamp_s', v),
+		timestamp_ms: changeUnit('timestamp_s', 'timestamp_ms'),
 	},
 });

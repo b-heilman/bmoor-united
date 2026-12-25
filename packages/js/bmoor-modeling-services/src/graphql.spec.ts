@@ -1721,6 +1721,144 @@ type s6Lines {
 		});
 	});
 
+	describe('timestamp fields', function () {
+		let adapter9: ServiceAdapterInterface;
+		let graphql: Graphql;
+
+		beforeEach(function () {
+			adapter9 = {
+				async create() {
+					return [];
+				},
+				async read() {
+					return [];
+				},
+				async update() {
+					return [];
+				},
+				async delete() {
+					return 0;
+				},
+			};
+
+			env.addService(
+				new Service(
+					new Model(modelCtx, {
+						reference: 's-9',
+						info: {
+							id: {
+								primary: true,
+								type: 'string',
+							},
+							createdAt: {
+								type: 'timestamp_ms',
+							},
+							seenAt: {
+								type: 'timestamp_s',
+							},
+							hiddenAt: {
+								type: 'timestamp_s',
+							},
+						},
+						structure: {
+							id: 'id',
+							createdAt: 'createdAt',
+							seenAt: 'seenAt',
+							hiddenAt: 'hiddenAt',
+						},
+						external: {
+							id: 'id',
+							createdAt: 'createdAt',
+							seenAt: 'seenAt',
+						},
+					}),
+					{
+						adapter: adapter9,
+					},
+				),
+			);
+
+			graphql = new Graphql(env, {
+				query: {
+					thing: {
+						schema: 's-9',
+						single: true,
+						filters: ['createdAt', 'seenAt', 'hiddenAt'],
+					},
+				},
+			});
+		});
+
+		async function run(date: string) {
+			const server = new ApolloServer<ServiceContextInterface>({
+				typeDefs: graphql.toString(),
+				resolvers: graphql.toResolvers(),
+			});
+
+			const response = await server.executeOperation(
+				{
+					query: `query {
+						thing(id: "a", createdAt: "${date}", seenAt: "${date}", hiddenAt: "${date}") {
+							createdAt
+							seenAt
+						}
+					}`,
+				},
+				{
+					contextValue: callCtx,
+				},
+			);
+
+			assert(response.body.kind === 'single');
+
+			return response.body.singleResult;
+		}
+
+		it('should be strings', function () {
+			const res = graphql.toString();
+
+			expect(
+				res.includes(`type s9 {
+	id: ID!
+	createdAt: String
+	seenAt: String
+}`),
+			).to.equal(true);
+		});
+
+		it('should convert filters and results', async function () {
+			const read = stub(adapter9, 'read').resolves([
+				{
+					id: 'a',
+					createdAt: 1704153600000,
+					seenAt: 1704153600,
+				},
+			]);
+			const res = await run('2024-01-02');
+
+			expect(res.errors).to.equal(undefined);
+			expect(res.data).to.deep.equal({
+				thing: {
+					createdAt: '2024-01-02T00:00:00.000Z',
+					seenAt: '2024-01-02T00:00:00.000Z',
+				},
+			});
+			expect(
+				read
+					.getCall(0)
+					.args[1].where.conditions.map((condition) => condition['value']),
+			).to.deep.equal(['a', 1704153600000, 1704153600, 1704153600]);
+		});
+
+		it('should fail on a filter that is not a time', async function () {
+			const read = stub(adapter9, 'read').resolves([]);
+			const res = await run('yesterday');
+
+			expect(res.errors.length).to.equal(1);
+			expect(read.callCount).to.equal(0);
+		});
+	});
+
 	describe('isMany fields', function () {
 		let adapter8: ServiceAdapterInterface;
 		let graphql: Graphql;

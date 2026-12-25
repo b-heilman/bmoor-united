@@ -73,13 +73,14 @@ When the model changes, run it again:
 It throws before it changes anything in that table. Do those changes, and moving data after a
 rename, in your own sql first. Column types it would never pick itself, like a `VARCHAR` you
 made by hand, are left alone. sqlite keeps some types in the same kind of column (`string` and
-`json`, `int` and `boolean`), so it can't tell those apart.
+`json`, `int` and `boolean`), and `int` and the timestamps share one in both, so it
+can't tell those apart. Going from `timestamp_ms` to `timestamp_s` doesn't convert what's there.
 
 | Type | postgres | sqlite |
 | --- | --- | --- |
 | `string` | `TEXT` | `TEXT` |
 | `number`, `float` | `DOUBLE PRECISION` | `REAL` |
-| `int`, and dates | `BIGINT` | `INTEGER` |
+| `int`, `timestamp_ms`, `timestamp_s` | `BIGINT` | `INTEGER` |
 | `boolean` | `BOOLEAN` | `INTEGER` |
 | `json`, `object`, and lists | `JSONB` | `TEXT` |
 
@@ -98,6 +99,10 @@ const adapter = new SqlAdapter({
 
 Ids aren't made for you, unless it's a single `int` primary key in sqlite. For the others use an
 `onCreate` hook, or change the column.
+
+Timestamps are plain numbers, not a postgres `TIMESTAMP`. Its own functions count in seconds, so
+that's `to_timestamp("seenAt")` for a `timestamp_s` and `to_timestamp("createdAt" / 1000.0)` for a
+`timestamp_ms`.
 
 Values are forced to the field's type both ways, so it doesn't matter that some drivers
 return a `BIGINT` as text.

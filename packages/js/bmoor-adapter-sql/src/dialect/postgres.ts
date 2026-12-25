@@ -1,12 +1,14 @@
 import type {SqlDialect} from '../dialect.interface.ts';
 
 export const postgres: SqlDialect = {
-	// timestamps are too big for an INTEGER
 	types: {
 		string: 'TEXT',
 		number: 'DOUBLE PRECISION',
 		float: 'DOUBLE PRECISION',
 		int: 'BIGINT',
+		// numbers, so what's in there never depends on a driver or a time zone
+		timestamp_ms: 'BIGINT',
+		timestamp_s: 'BIGINT',
 		boolean: 'BOOLEAN',
 		json: 'JSONB',
 		object: 'JSONB',

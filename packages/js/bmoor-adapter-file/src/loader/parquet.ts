@@ -23,8 +23,13 @@ const types: Record<string, Partial<SchemaElement>> = {
 		type: 'BYTE_ARRAY',
 		converted_type: 'UTF8',
 	},
-	// timestamps are too big for an INT32
 	int: {
+		type: 'INT64',
+	},
+	timestamp_ms: {
+		type: 'INT64',
+	},
+	timestamp_s: {
 		type: 'INT64',
 	},
 	number: {
@@ -118,14 +123,20 @@ function isTime(element: SchemaElement): boolean {
 	);
 }
 
-// the model's numbers have to go back to what the column wants
-function toStored(tree: SchemaTree, value: unknown): unknown {
+// the model's numbers have to go back to what the column wants.  Seconds has the paths, without
+// their [], that aren't in ms
+function toStored(
+	tree: SchemaTree,
+	value: unknown,
+	path: string,
+	seconds: Set<string>,
+): unknown {
 	const item = getListItem(tree);
 
 	if (value === undefined || value === null) {
 		return null;
 	} else if (item && Array.isArray(value)) {
-		return value.map((v) => toStored(item, v));
+		return value.map((v) => toStored(item, v, path, seconds));
 	} else if (tree.children.length) {
 		const rtn = Object.assign({}, value);
 
@@ -133,13 +144,17 @@ function toStored(tree: SchemaTree, value: unknown): unknown {
 			const name = child.element.name;
 
 			if (name in rtn) {
-				rtn[name] = toStored(child, rtn[name]);
+				rtn[name] = toStored(child, rtn[name], path + '.' + name, seconds);
 			}
 		}
 
 		return rtn;
 	} else if (typeof value === 'number' && isTime(tree.element)) {
-		return new Date(value);
+		if (seconds.has(path)) {
+			return new Date(value * 1000);
+		} else {
+			return new Date(value);
+		}
 	} else if (typeof value === 'number' && tree.element.type === 'INT64') {
 		return BigInt(value);
 	} else {
@@ -237,6 +252,11 @@ export class ParquetLoader implements LoaderInterface {
 		fields: RequestField[],
 	): Promise<Uint8Array> {
 		const columns = getColumns(<SchemaTree[]>table.source || [], fields);
+		const seconds = new Set(
+			fields
+				.filter(({type}) => type === 'timestamp_s')
+				.map(({path}) => path.replace(/\[\]/g, '')),
+		);
 		const root: SchemaElement = {
 			name: 'root',
 			num_children: columns.length,
@@ -252,7 +272,12 @@ export class ParquetLoader implements LoaderInterface {
 				columnData: columns.map((column) => ({
 					name: column.tree.element.name,
 					data: table.rows.map((row) =>
-						toStored(column.tree, column.read(row)),
+						toStored(
+							column.tree,
+							column.read(row),
+							column.tree.element.name.replace(/\[\]/g, ''),
+							seconds,
+						),
 					),
 				})),
 			}),

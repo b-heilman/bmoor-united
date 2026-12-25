@@ -117,6 +117,27 @@ export const types = new Typing<TypingAlias>({
 			validations: ['number', 'int'],
 		},
 	},
+	// since the epoch
+	timestamp_ms: {
+		alias: {
+			json: 'number',
+			typescript: 'number',
+			python: 'int',
+		},
+		info: {
+			validations: ['number', 'int'],
+		},
+	},
+	timestamp_s: {
+		alias: {
+			json: 'number',
+			typescript: 'number',
+			python: 'int',
+		},
+		info: {
+			validations: ['number', 'int'],
+		},
+	},
 	float: {
 		alias: {
 			json: 'number',

@@ -1,0 +1,196 @@
+[
+  {
+    "reference": "author",
+    "definition": {
+      "reference": "author",
+      "info": {
+        "id": {
+          "type": "string",
+          "primary": true
+        },
+        "name": {
+          "type": "string",
+          "need": "required"
+        },
+        "joinedAt": {
+          "type": "timestamp_ms"
+        },
+        "posts": {
+          "type": "json"
+        }
+      },
+      "structure": [
+        {
+          "path": "id",
+          "ref": "id"
+        },
+        {
+          "path": "name",
+          "ref": "name"
+        },
+        {
+          "path": "joinedAt",
+          "ref": "joinedAt"
+        },
+        {
+          "path": "posts",
+          "ref": "posts"
+        }
+      ],
+      "hooks": {
+        "joinedAt": "createTimestamp"
+      },
+      "relationships": [
+        {
+          "reference": "author-posts",
+          "type": "toMany",
+          "mount": "posts",
+          "fields": [
+            "id"
+          ],
+          "other": "post",
+          "otherFields": [
+            "authorId"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "reference": "post",
+    "definition": {
+      "reference": "post",
+      "info": {
+        "id": {
+          "type": "string",
+          "primary": true
+        },
+        "authorId": {
+          "type": "string",
+          "need": "required",
+          "truth": {
+            "schema": "author",
+            "field": "id"
+          }
+        },
+        "title": {
+          "type": "string",
+          "need": "required"
+        },
+        "views": {
+          "type": "int"
+        },
+        "tag": {
+          "type": "string"
+        },
+        "author": {
+          "type": "json"
+        }
+      },
+      "structure": [
+        {
+          "path": "id",
+          "ref": "id"
+        },
+        {
+          "path": "authorId",
+          "ref": "authorId"
+        },
+        {
+          "path": "info.title",
+          "ref": "title"
+        },
+        {
+          "path": "info.views",
+          "ref": "views"
+        },
+        {
+          "path": "tags[].name",
+          "ref": "tag"
+        },
+        {
+          "path": "author",
+          "ref": "author"
+        }
+      ],
+      "relationships": [
+        {
+          "reference": "post-author",
+          "type": "toOne",
+          "mount": "author",
+          "fields": [
+            "authorId"
+          ],
+          "other": "author",
+          "otherFields": [
+            "id"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "reference": "comment",
+    "definition": {
+      "reference": "comment",
+      "info": {
+        "id": {
+          "type": "string",
+          "primary": true
+        },
+        "postId": {
+          "type": "string",
+          "need": "required"
+        },
+        "authorId": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "structure": [
+        {
+          "path": "id",
+          "ref": "id"
+        },
+        {
+          "path": "postId",
+          "ref": "postId"
+        },
+        {
+          "path": "authorId",
+          "ref": "authorId"
+        },
+        {
+          "path": "text",
+          "ref": "text"
+        }
+      ],
+      "relationships": [
+        {
+          "reference": "comment-post",
+          "type": "toOne",
+          "fields": [
+            "postId"
+          ],
+          "other": "post",
+          "otherFields": [
+            "id"
+          ]
+        },
+        {
+          "reference": "comment-author",
+          "type": "toOne",
+          "fields": [
+            "authorId"
+          ],
+          "other": "author",
+          "otherFields": [
+            "id"
+          ]
+        }
+      ]
+    }
+  }
+]

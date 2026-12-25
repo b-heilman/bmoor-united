@@ -20,7 +20,7 @@ describe('@bmoor/adapter-file :: ParquetLoader', function () {
 		},
 		{
 			path: 'createdAt',
-			type: 'int',
+			type: 'timestamp_ms',
 		},
 		{
 			path: 'isLive',
@@ -190,7 +190,7 @@ describe('@bmoor/adapter-file :: ParquetLoader', function () {
 						},
 						{
 							name: 'info',
-							num_children: 2,
+							num_children: 3,
 							repetition_type: 'OPTIONAL',
 						},
 						{
@@ -200,6 +200,12 @@ describe('@bmoor/adapter-file :: ParquetLoader', function () {
 						},
 						{
 							name: 'seen',
+							type: 'INT64',
+							converted_type: 'TIMESTAMP_MILLIS',
+							repetition_type: 'OPTIONAL',
+						},
+						{
+							name: 'read',
 							type: 'INT64',
 							converted_type: 'TIMESTAMP_MILLIS',
 							repetition_type: 'OPTIONAL',
@@ -222,6 +228,7 @@ describe('@bmoor/adapter-file :: ParquetLoader', function () {
 								{
 									views: 5n,
 									seen: new Date(1000),
+									read: new Date(5000),
 								},
 							],
 						},
@@ -237,7 +244,11 @@ describe('@bmoor/adapter-file :: ParquetLoader', function () {
 				fields[1],
 				{
 					path: 'info.seen',
-					type: 'int',
+					type: 'timestamp_ms',
+				},
+				{
+					path: 'info.read',
+					type: 'timestamp_s',
 				},
 				{
 					path: 'info.other',
@@ -254,6 +265,7 @@ describe('@bmoor/adapter-file :: ParquetLoader', function () {
 					info: {
 						views: 5,
 						seen: 1000,
+						read: 5,
 					},
 					id: 'a',
 				},

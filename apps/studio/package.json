@@ -1,0 +1,39 @@
+{
+  "name": "@bmoor/studio",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Design models, browse their data and look at graphs",
+  "license": "MIT",
+  "author": "Brian Heilman",
+  "dependencies": {
+    "@apollo/server": "^5.2.0",
+    "@bmoor/adapter-file": "^1.0.0",
+    "@bmoor/context": "^1.0.0",
+    "@bmoor/error": "^1.0.0",
+    "@bmoor/graph-compute": "^1.0.0",
+    "@bmoor/graph-viz": "^1.0.0",
+    "@bmoor/modeling": "^1.0.0",
+    "@bmoor/modeling-services": "^1.0.0",
+    "@bmoor/modeling-viz": "^1.0.0",
+    "@bmoor/schema": "^1.0.0",
+    "@bmoor/viz": "^1.0.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "vite": "^8.4.6"
+  },
+  "scripts": {
+    "build": "rm -rf dist && npm run build:server && npm run build:ui",
+    "build:server": "tsc -p tsconfig.build.json",
+    "build:ui": "tsc -p tsconfig.json && vite build",
+    "dev": "npm run build:server && node dist/server/main.js --dev",
+    "start": "node dist/server/main.js",
+    "lint": "eslint --fix ./src",
+    "test": "mocha --recursive \"./src/**/*.spec.{ts,tsx}\""
+  }
+}

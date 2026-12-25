@@ -1,5 +1,6 @@
 import {HookInterface, HookReference} from './hook.interface.ts';
 import {HookerInterface} from './hooker.interface.ts';
+import {getNow} from './timestamp.ts';
 
 export class Hooker implements HookerInterface {
 	index: Record<HookReference, HookInterface>;
@@ -27,16 +28,16 @@ export class Hooker implements HookerInterface {
 
 export const hooks = new Hooker({
 	createTimestamp: {
-		onCreate: () => Date.now(),
+		onCreate: (_, args, field) => getNow(field.getType()),
 	},
 	updateTimestamp: {
-		onUpdate: () => Date.now(),
+		onUpdate: (_, args, field) => getNow(field.getType()),
 	},
 	changeTimestamp: {
-		onCreate: () => Date.now(),
-		onUpdate: () => Date.now(),
+		onCreate: (_, args, field) => getNow(field.getType()),
+		onUpdate: (_, args, field) => getNow(field.getType()),
 	},
 	readTimestamp: {
-		onRead: () => Date.now(),
+		onRead: (_, args, field) => getNow(field.getType()),
 	},
 });

@@ -47,11 +47,11 @@ and before it's written. A value that can't be, like `abc` for a number, throws
 | --- | --- |
 | `string` | anything, `007` stays `007` |
 | `number`, `float` | numbers, text with a number, dates |
-| `int` | the same, but only whole numbers that keep all their digits |
+| `int`, `timestamp_ms`, `timestamp_s` | the same, but only whole numbers that keep all their digits |
 | `boolean` | `true`, `false`, `1`, `0`, in any case |
 | `json`, `object` | left alone |
 
-Dates are timestamps at rest, in ms like the timestamp hooks: give them the type `int`. A
+Dates are timestamps at rest: ms with the type `timestamp_ms`, seconds with `timestamp_s`. A
 date written for humans (`2024-01-02`, or with a time, utc unless it says otherwise) or a
 parquet date is read into one, and the next write saves the number.
 

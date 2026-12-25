@@ -17,7 +17,8 @@ their `src/`, so tests and type-checks don't need a build first.
 ## How the packages fit together
 
 The arrows point from a package to the packages it depends on. This map comes from the
-`@bmoor/*` imports in each package's `src/` (runtime code only, spec files left out).
+`@bmoor/*` imports in each package's `src/` (spec files left out). A dotted `types` arrow
+means only types are imported.
 
 ```mermaid
 graph BT
@@ -27,6 +28,7 @@ graph BT
         compiler["@bmoor/compiler"]
         index["@bmoor/index"]
         timing["@bmoor/timing"]
+        viz["@bmoor/viz"]
     end
 
     object["@bmoor/object"] --> compare & error
@@ -53,6 +55,12 @@ graph BT
     adapterMongo["@bmoor/adapter-mongo"] --> context & error & modeling & path
     adapterS3["@bmoor/adapter-s3"] --> adapterFile & modeling
 
+    modelingViz["@bmoor/modeling-viz"] --> viz
+    modelingViz -.types.-> modeling & schema
+    graphViz["@bmoor/graph-viz"] --> viz
+    graphViz -.types.-> graph & graphCompute
+
+    studio["apps/studio"] --> adapterFile & context & error & graphCompute & graphViz & modeling & modelingServices & modelingViz & schema & viz
     nfl["skunk_works/nfl_analysis"] --> compute & context & graph & graphCompute
 ```
 
@@ -61,17 +69,18 @@ graph BT
 Each layer depends only on the layers below it.
 
 ```
-Layer 7   adapter-s3
+Layer 7   apps/studio (app)   adapter-s3
 Layer 6   skunk_works/nfl_analysis (app)   adapter-file
 Layer 5   modeling-services   adapter-memory   adapter-sql   adapter-mongo
+          modeling-viz   graph-viz (only types from layers 3 and 4)
 Layer 4   modeling        graph-compute
 Layer 3   schema          graph          logging
 Layer 2   path            compute        config        string
 Layer 1   object          context        stats         streaming (timing in tests only)
-Layer 0   error   compare   compiler   index   timing
+Layer 0   error   compare   compiler   index   timing   viz
 ```
 
-### The three families
+### The families
 
 **Core utilities.** Everything else builds on these.
 
@@ -111,6 +120,15 @@ Layer 0   error   compare   compiler   index   timing
     └── @bmoor/graph         graphs of objects                 ← compute, context, object
         └── @bmoor/graph-compute   intervals + graph execution ← compute, context, graph, index
             └── skunk_works/nfl_analysis (app)                 ← compute, context, graph, graph-compute
+```
+
+**UI.** React components, they take the json of the families above.
+
+```
+@bmoor/viz                   layout, tables, forms, node-link canvas
+├── @bmoor/modeling-viz      schema diagram + model editor     ← viz, types of modeling and schema
+└── @bmoor/graph-viz         graphs, intervals, features       ← viz, types of graph and graph-compute
+    └── apps/studio (app)    all of it together: server + UI, see its README
 ```
 
 ### Outside the workspace

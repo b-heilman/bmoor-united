@@ -1,0 +1,44 @@
+[
+  {
+    "id": "p-1",
+    "authorId": "ann",
+    "info": {
+      "title": "Hello world",
+      "views": 120
+    },
+    "tags": [
+      {
+        "name": "intro"
+      }
+    ]
+  },
+  {
+    "id": "p-2",
+    "authorId": "ann",
+    "info": {
+      "title": "Paths and lists",
+      "views": 85
+    },
+    "tags": [
+      {
+        "name": "paths"
+      },
+      {
+        "name": "lists"
+      }
+    ]
+  },
+  {
+    "id": "p-3",
+    "authorId": "bob",
+    "info": {
+      "title": "A graph a week",
+      "views": 240
+    },
+    "tags": [
+      {
+        "name": "graphs"
+      }
+    ]
+  }
+]

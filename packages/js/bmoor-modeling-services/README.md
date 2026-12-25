@@ -90,7 +90,8 @@ doesn't have to be external.
 Pass the two to your GraphQL server, for example
 `new ApolloServer({typeDefs: graphql.toString(), resolvers})`. Scalars GraphQL
 doesn't have are declared for you, once each. `object` and `json` fields use `scalar JSON`,
-which passes any value through and can't be queried into. Use `customTypes` to declare
+which passes any value through and can't be queried into. Timestamps are a
+`String`, like `"2024-01-02T00:00:00.000Z"`, in results and in filters. Use `customTypes` to declare
 others that only your own types use.
 
 The resolvers don't build a security context. Whatever your server puts in the GraphQL

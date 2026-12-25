@@ -1,0 +1,249 @@
+/* needs @bmoor/viz/style.css too, the variables come from there */
+.is-series-1 {
+	--viz-series: var(--viz-series-1);
+}
+
+.is-series-2 {
+	--viz-series: var(--viz-series-2);
+}
+
+.is-series-3 {
+	--viz-series: var(--viz-series-3);
+}
+
+.is-series-other {
+	--viz-series: var(--viz-series-other);
+}
+
+.viz-graph {
+	position: relative;
+	height: 100%;
+}
+
+.viz-legend {
+	position: absolute;
+	top: 12px;
+	left: 12px;
+	z-index: 1;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px 16px;
+	margin: 0;
+	padding: 4px 8px;
+	border-radius: 6px;
+	background: var(--viz-surface);
+	color: var(--viz-ink-soft);
+	font-size: 12px;
+	list-style: none;
+	pointer-events: none;
+}
+
+.viz-legend li::before {
+	content: '';
+	display: inline-block;
+	width: 10px;
+	height: 10px;
+	margin-right: 6px;
+	border-radius: 50%;
+	background: var(--viz-series);
+	vertical-align: -1px;
+}
+
+.viz-legend .is-event::before {
+	border: 1.5px solid var(--viz-ink-soft);
+	border-radius: 0;
+	background: none;
+	transform: rotate(45deg) scale(0.8);
+}
+
+.viz-graph-hit {
+	fill: transparent;
+}
+
+.viz-graph-node circle {
+	fill: var(--viz-series);
+	stroke: var(--viz-surface);
+	stroke-width: 2;
+}
+
+.viz-graph-event rect:not(.viz-graph-hit) {
+	fill: var(--viz-surface);
+	stroke: var(--viz-ink-soft);
+	stroke-width: 1.5;
+}
+
+.viz-graph-node text,
+.viz-graph-event text {
+	fill: var(--viz-ink);
+	stroke: var(--viz-surface);
+	stroke-width: 3;
+	paint-order: stroke;
+	font-size: 12px;
+}
+
+.viz-graph-event text {
+	fill: var(--viz-ink-soft);
+	font-size: 11px;
+}
+
+.viz-node:hover .viz-graph-node circle,
+.viz-node:focus-visible .viz-graph-node circle,
+.viz-node.is-selected .viz-graph-node circle {
+	stroke: var(--viz-ink);
+}
+
+.viz-node:focus-visible .viz-graph-event rect:not(.viz-graph-hit),
+.viz-node.is-selected .viz-graph-event rect:not(.viz-graph-hit) {
+	stroke: var(--viz-ink);
+	stroke-width: 2.5;
+}
+
+.viz-node.is-selected text {
+	font-weight: 700;
+}
+
+.viz-interval-diagram {
+	display: flex;
+	flex-direction: column;
+	height: 100%;
+}
+
+.viz-interval-diagram > .viz-graph {
+	flex: 1;
+	min-height: 240px;
+}
+
+.viz-interval {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 8px 12px;
+	border-bottom: 1px solid var(--viz-line);
+}
+
+.viz-interval input {
+	flex: 1;
+	min-width: 80px;
+	accent-color: var(--viz-accent);
+}
+
+.viz-interval output {
+	min-width: 120px;
+	font-variant-numeric: tabular-nums;
+}
+
+.viz-node-details h3,
+.viz-node-details h4,
+.viz-node-details p,
+.viz-node-details dl,
+.viz-node-details dd,
+.viz-node-details ul {
+	margin: 0;
+	padding: 0;
+}
+
+.viz-node-details h3 {
+	font-size: 16px;
+}
+
+.viz-node-details h4 {
+	margin-top: 12px;
+	color: var(--viz-ink-soft);
+	font-size: 12px;
+	font-weight: 500;
+}
+
+.viz-node-details p {
+	color: var(--viz-ink-soft);
+}
+
+.viz-node-details dl > div {
+	display: flex;
+	justify-content: space-between;
+	gap: 12px;
+	padding: 4px 0;
+	border-bottom: 1px solid var(--viz-line);
+}
+
+.viz-node-details dd {
+	font-variant-numeric: tabular-nums;
+}
+
+.viz-node-details ul {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px 12px;
+	list-style: none;
+}
+
+.viz-node-details button {
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--viz-accent);
+	cursor: pointer;
+}
+
+.viz-node-details button:hover {
+	text-decoration: underline;
+}
+
+.viz-table.viz-features td {
+	padding: 1px;
+	border: 0;
+}
+
+.viz-table.viz-features td button {
+	width: 100%;
+	min-width: 48px;
+	padding: 6px 10px;
+	border: 0;
+	border-radius: 3px;
+	background: none;
+	text-align: right;
+	cursor: pointer;
+}
+
+.viz-table.viz-features .is-shaded button {
+	background: color-mix(
+		in oklab,
+		var(--viz-scale-high) var(--viz-shade),
+		var(--viz-scale-low)
+	);
+}
+
+.viz-table.viz-features td button:hover {
+	outline: 1px solid var(--viz-ink-soft);
+}
+
+.viz-table.viz-features tbody th {
+	color: var(--viz-ink);
+	font-size: 14px;
+}
+
+.viz-table.viz-features thead [aria-current],
+.viz-table.viz-features [aria-selected='true'] th {
+	color: var(--viz-ink);
+	font-weight: 700;
+}
+
+.viz-scale {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 12px;
+	color: var(--viz-ink-soft);
+	font-size: 12px;
+	font-variant-numeric: tabular-nums;
+}
+
+.viz-scale i {
+	width: 120px;
+	height: 8px;
+	border-radius: 4px;
+	background: linear-gradient(
+		to right in oklab,
+		var(--viz-scale-low),
+		var(--viz-scale-high)
+	);
+}
